@@ -28,8 +28,11 @@ episode runs.
 `pxr`, `isaacsim` modules; the stage is `omni.usd.get_context().get_stage()`); objects
 are at `/World/<object id>`. Use it to read physics properties, inspect colliders or
 measure. Do not stop the timeline, open or save stages, or delete prims: the cell is
-shared with the referee's episodes. `put_file` / `get_file` / `stat_file` move files
-between this container and the cell host.
+shared with the referee's episodes. Every call is logged, and code that reaches for host
+files, the environment, a shell, or stage saving is refused with a message saying so.
+`put_file` / `get_file` / `stat_file` move files between this container and the cell
+host, under `/tmp/lab/` and the lab's own `records/lab/` folder only (camera captures
+land there).
 
 ## 3. The robot from here
 

@@ -333,17 +333,17 @@ One codebase, two platforms, one ROS 2 distro per graph. Platform selection is
   `... run --rm cell bash`; on the accelerator, build with
   `--packages-skip isaac_trajectory_bridge sim_moveit_bringup ur5e_moveit_config cell_backend_sim`.
 
-## 10. The executor baseline (EB2-EB6 built 2026-11-25; EB7-EB8 to come)
+## 10. The executor baseline (EB2-EB8 built; EB3/EB4/EB6 live-checked 2026-11-30)
 
 ```text
- HOST (cell)                                                     CONTAINER cell-authoring (Jazzy, host network)
+ HOST (cell)                                                     CONTAINER cell-authoring (Jazzy, own network)
  ┌───────────────────────────────────────────────┐               ┌───────────────────────────────────────────┐
  │ Isaac Sim + cell command server (TCP 9010)    │◄── lab_* ─────┤ Claude Code --print, prompt on stdin       │
  │   lab.py: resolve checkpoint restore set      │               │   (executor/prompts/baseline/*)            │
  │   reset_scene rest contacts verify camera     │               │ MCP kit      = kit-mcp gateway ──► bridge  │
  │   lab event journal ─► lab_events_relay ─►    │               │               9009: run_python, files,     │
  │   /cell/lab_events                            │               │               lab.* (isaac/lab_tools)       │
- │ omni.kit.mcp bridge (9009) + isaac/lab_tools ◄┼── lab.* ──────┤ MCP platform = HTTP 127.0.0.1:9020         │
+ │ omni.kit.mcp bridge (9009) + isaac/lab_tools ◄┼── kit gateway (9021: policy, log, notes) ◄── MCP kit (HTTP)  │
  │ platform MCP (executor/platform_mcp, :9020)  ◄┼── platform ───┤ /app   rw   artifact/, report.md           │
  │   check_delivery evaluate_planner submit_work │               │ /app/evaluations  ro (written by platform)  │
  │   move_robot robot_health                     │               │ /data  ro   staged task view               │
@@ -371,9 +371,27 @@ One codebase, two platforms, one ROS 2 distro per graph. Platform selection is
 - **Session**: `runner/run_baseline.sh [baseline|consult]` builds
   `executor/workspace/baseline/<session>/{app,data,session,cellroot}`, starts the platform
   server, and runs the container for up to 8 h; records in `records/authoring/<session>/`.
-- **To come**: EB7 (the WatchDog in the lab, consultation only, and `request_consultation`),
-  the `consult` prompt layer, EB8 (protocol, metrics, the 9-seed panel), and a filtering
-  gateway in front of `run_python` (`docs/EXECUTOR_BASELINE.md` section 5).
+- **`kit` gateway** (`executor/platform_mcp/kit_gateway.py`, port 9021, same process as the
+  platform): omni-kit-mcp's gateway with a policy hook (every call logged to
+  `kit_calls.jsonl`; `run_python` refused on host paths, the environment, shells, stage
+  saving; files only under `records/lab/`, `/tmp/lab/`).
+- **Network**: the container is on its own Docker network (`baseline.network`,
+  172.30.57.0/24). The host is its gateway 172.30.57.1, where the platform (9020) and kit
+  gateway (9021) listen; the Kit bridge (9009) and command server (9010) listen on the
+  host's loopback only, out of the container's reach. ROS: Fast DDS over UDP with
+  `ROS_STATIC_PEERS=172.30.57.1`; internet (the model API) through Docker's NAT.
+- **Consult condition (EB7)**: a standing lab WatchDog (`config/mcp/watchdog.lab.mcp.json`,
+  `WATCHDOG_LAB_MODE`: ends only on `authoring_session_end`, never signals ready or halts)
+  woken by physics, `lab_event` and `consultation_request` (`/cell/consultation_requests`);
+  its `issue_consultation(request_id=)` reaches the agent as `watchdog_notes` on every
+  `platform`/`kit` result (`consult.py`, one cursor, logged to `consultations.jsonl`) and
+  the running planner (`Worker.consultations()`); `request_consultation` from the agent
+  (platform) or the planner (`Worker.request_consultation`). Evaluation episodes run with
+  `CELL_WATCHDOG_CONSULT=1` (their own WatchDog, consultations on, halts off).
+- **Study (EB8)**: `tools/study_metrics.py` (per session: episodes to first PASS, wall time,
+  tokens and cost of the agent and the WatchDogs, lab calls, consultations),
+  `tools/run_panel.py` (the submitted planner on `baseline.panel_seeds`),
+  `tools/study_summary.py` (`records/study/summary.json`, by condition).
 
 ## 11. Where the pieces come from
 

@@ -16,74 +16,91 @@ The executor-baseline plan and decisions: `docs/EXECUTOR_BASELINE.md`.
   under Kit's Python 3.11 (module registration), 3 saved render products cleaned from the
   stage, platform episode ids named after the session (were `app-...`), `robot_health`
   waits for the first joint state, the worker starts TF at creation and `tcp_pose` waits
-  for the frames, the platform server exits without the C++ abort. **D (container) next.**
-  Not committed since a5d3f41: the platform and worker fixes of 11-30.
+  for the frames, the platform server exits without the C++ abort. **D passed** (11-30:
+  image built, mounts, read-only evaluations, RG2 table, scaffold run, ROS data at the
+  cell's 40 Hz) after three launcher fixes: ROS sourcing under `set -u`, ROS logs on tmpfs
+  (read-only root), and Fast DDS over UDP only in the container (`FASTDDS_BUILTIN_TRANSPORTS=UDPv4`:
+  the container's `/dev/shm` is not the host's). D3 (a short real agent session, costs
+  tokens) is optional and not run yet.
+- EB7 and EB8 built offline 2026-11-30; EB7's live check below. Not committed since a5d3f41:
+  everything of 11-30. Rebuilt here: `cell_planner_msgs`, `robot_backend`.
 - Rebuilt here (`colcon build --packages-select ...`): `cell_platform_interfaces`,
   `robot_backend`, `cell_backend_sim`, `sim_moveit_bringup`.
 
-## Live check: EB3, EB4, EB6 (2026-11-25)
+## Live check: EB7, the consult condition (2026-11-30)
 
-From the repo root. Expected results after each step.
+Built offline: the standing lab WatchDog, consultation requests and answers, notes on
+every tool result, the host-side `kit` gateway with its policy. Rebuilt here:
+`cell_planner_msgs` (new `WatchdogNotice.request_id`) and `robot_backend`. From the repo
+root, the cell up as before.
 
-**A. Restart the cell with the new pieces**
+**D2. The container's own network** — **passed 2026-11-30** (ROS across the bridge at 40 Hz, 9009/9010 refused, 9020/9021 open, model API reachable)
+```bash
+SHELL_ONLY=1 runner/run_baseline.sh baseline       # creates docker network cell-authoring once
+```
+Inside the container:
+```bash
+ros2 topic echo /joint_states --once | head -3            # a message: ROS crosses the bridge
+ros2 topic hz /clock --window 50                          # about 40 Hz; Ctrl-C
+(echo > /dev/tcp/127.0.0.1/9009) && echo OPEN || echo closed     # closed: the bridge is not the container's
+(echo > /dev/tcp/172.30.57.1/9009) && echo OPEN || echo closed   # closed: Kit binds loopback only
+(echo > /dev/tcp/172.30.57.1/9010) && echo OPEN || echo closed   # closed: the command server too
+(echo > /dev/tcp/172.30.57.1/9020) && echo OPEN || echo closed   # OPEN: the platform server
+(echo > /dev/tcp/172.30.57.1/9021) && echo OPEN || echo closed   # OPEN: the kit gateway
+curl -sI https://api.anthropic.com | head -1                       # an HTTP status: the model API is reachable
+exit
+```
+If the ROS lines stay silent: `sudo ufw status` on the host (a firewall dropping UDP from
+the Docker bridge is the usual cause; allow `172.30.57.0/24`), and tell me what it says.
 
-1. Isaac down: register the lab verbs with the Kit bridge (once):
-   `python3 ~/omni-kit-mcp/scripts/install.py add-project --path $PWD/isaac --module lab_tools`
-2. Start Isaac, open the stage, Play, run `isaac/cell_command_server/start_in_script_editor.py`.
-   `printf '{"command":"list_commands"}\n' | nc -N 127.0.0.1 9010` lists twelve `lab_*` commands.
-   `python3 -m kit_mcp.client --list-bridges` shows the bridge on 9009;
-   `python3 -m kit_mcp.client list_tools` (from `~/omni-kit-mcp`) includes `lab.resolve` ... `lab.events`.
-3. Relaunch `sim_moveit_bringup` (it now also starts `lab_events_relay`).
-   `ros2 topic echo /cell/lab_events` stays quiet until step B3.
+**E. Restart what changed**
+1. Relaunch `sim_moveit_bringup` and re-run `start_in_script_editor.py` (the message
+   changed; old nodes would drop the new field).
+2. No image rebuild is needed: the container now reaches `kit` over HTTP on the host
+   (9021), not through its own `kit-mcp`.
 
-**B. Lab verbs over TCP** (`nc -N 127.0.0.1 9010`, one JSON line each)
+**F. The gateway and the platform together, no agent** (ROS + `ros2_ws/.venv` sourced)
+```bash
+PLATFORM_SESSION_DIR=$PWD/executor/workspace/baseline/_check/app PLATFORM_RECORD_DIR=$PWD/records/authoring/_check \
+PLATFORM_CONDITION=consult OMNI_KIT_MCP_PORT=9009 KIT_MCP_NAMESPACE=lab \
+  python executor/platform_mcp/server.py --http 127.0.0.1:9020 --kit-http 127.0.0.1:9021
+```
+In another terminal (ROS sourced), watch `ros2 topic echo /cell/consultation_requests`, then
+```bash
+python tools/kit_call.py 9021 lab__resolve '{"ref": "tcp"}'                 # a pose
+python tools/kit_call.py 9021 run_python '{"code": "import subprocess"}'     # refused by the lab policy
+python tools/kit_call.py 9021 get_file '{"path": "/etc/hostname"}'           # refused
+python tools/kit_call.py 9020 request_consultation '{"topic": "test", "detail": "hello"}'
+```
+The request appears on the echo; `records/authoring/_check/kit_calls.jsonl` lists the three
+kit calls with the two refusals. Then publish a fake answer and see it delivered once:
+```bash
+ros2 topic pub --once /cell/watchdog_notices cell_planner_msgs/msg/WatchdogNotice "{kind: consultation, detail: 'test answer', request_id: 'r1'}"
+python tools/kit_call.py 9021 lab__resolve '{"ref": "tcp"}'      # ends with watchdog_notes: test answer
+python tools/kit_call.py 9020 read_consultations '{}'            # the same note, index 0
+python tools/kit_call.py 9021 lab__resolve '{"ref": "tcp"}'      # no notes now (delivered once)
+```
+Stop the server (Ctrl-C).
 
-1. `{"command":"lab_resolve","params":{"ref":"u_brown_placement","relative_to":"base1"}}`:
-   position about (0, 0.0476, 0.021).
-2. `{"command":"lab_checkpoint","params":{"name":"start"}}`: five objects, joints > 6.
-3. `{"command":"lab_set","params":{"objects":{"u_brown":{"position":[0.3,-0.3,0.15]}}}}`:
-   u_brown appears 15 cm up and falls; `/cell/lab_events` prints a `set` event.
-4. `{"command":"lab_rest","params":{}}` right after: `at_rest: false`; a few seconds
-   later: `true`.
-5. `{"command":"lab_contacts_arm","params":{"bodies":["u_brown"]}}`, step 3 again, then
-   `{"command":"lab_contacts_read","params":{}}`: `contact_made` with the table body.
-6. `{"command":"lab_restore","params":{"checkpoint":"start"}}`: back where it was; a
-   `restore` event.
-7. `{"command":"lab_verify_assembly","params":{}}`: `pass: false`, 0 of 4 placed.
-8. `{"command":"lab_camera_view","params":{"name":"top","eye":[0.4,-0.2,0.8],"target":[0.4,-0.2,0.0]}}`: ok.
-9. Bridge-only verbs (from `~/omni-kit-mcp`): `python3 -m kit_mcp.client lab.camera_capture '{"camera":"top"}'`
-   writes `records/lab/captures/*.png` (look at it: base1 from above);
-   `python3 -m kit_mcp.client lab.until_at_rest '{"budget_s":5}'`: `at_rest: true`.
-10. Start an episode (any template) and during it send step 3: refused, "an episode is running".
-11. Stage hygiene: after Stop, `tools/clean_stage_render.py --check-only` still says 0;
-    the lab camera is not in the stage file (session layer).
+**G. A short consult session** (costs tokens: the executor agent and the lab WatchDog agent)
+```bash
+ANTHROPIC_API_KEY=... WALL_S=1200 runner/run_baseline.sh consult
+```
+In `records/authoring/<session>/`: `watchdog_lab/transcript.jsonl` shows the WatchDog
+loading the lab task and waiting; `kit_calls.jsonl` the agent's kit calls; `transcript.jsonl`
+the agent. If the agent calls `request_consultation`, the WatchDog's transcript shows a
+`consultation_request` wake and an `issue_consultation` with that `request_id`, and the
+agent's next tool result carries it in `watchdog_notes`. At the end the lab WatchDog stops
+on `authoring_session_end`.
 
-**C. Platform MCP from the shell** (ROS + `ros2_ws/.venv` sourced, cell up)
-
-1. `python tools/platform_call.py check_delivery`: `ok: true`, `tools: ["execute_task"]`.
-2. `python tools/platform_call.py robot_health`: `ok: true`, arm action, planning
-   service and simulator all ready.
-3. `python tools/platform_call.py move_robot '{"tool_delta": {"position": {"z": -0.03}}}'`:
-   the TCP moves 3 cm along its own +Z (the approach axis); a `move_robot` lab event. Then `'{"joints": {"shoulder_pan_joint": 0.2}}'`: a slow pan.
-4. `python tools/platform_call.py evaluate_planner '{"episodes": 1}'`: one episode with the
-   baseline scaffold; outcome `failure` (it stops at once, `inadmissible_state`), budget
-   1 of 18 charged; `executor/workspace/baseline/_check/app/evaluations/0001/episode-1/`
-   holds `verdict.txt`, `planner.jsonl`, `runner.jsonl`, `bag/`, `frames/`.
-
-**D. The container**
-
-1. `docker build -f docker/authoring/Dockerfile --build-context kitmcp=$HOME/omni-kit-mcp -t cell-authoring .`
-   (needs docker access: `sudo usermod -aG docker $USER`, or sudo).
-2. `SHELL_ONLY=1 runner/run_baseline.sh baseline`, then inside:
-   `ls /data /app/artifact`; `ros2 topic list` shows the cell's topics;
-   `python3 -c "from robot_backend.utils import rg2_geometry as g; print(g.load_rg2_grasp_offset_lookup() is not None)"` prints True;
-   `cd /app/artifact && python3 -c "import planner; print(planner.run_task('fmb_assembly_2'))"` prints the scaffold's stop;
-   `touch /app/evaluations/x` fails (read only); `claude --version` prints 2.1.331.
-3. Optional, costs tokens: `ANTHROPIC_API_KEY=... WALL_S=900 runner/run_baseline.sh baseline`
-   for a 15-minute session; `records/authoring/<session>/transcript.jsonl` should show it
-   reading `/data`, calling `lab__*` and `platform` tools.
-
-Send the outputs that differ from these expectations.
+**H. The study tools on that session** (no cell needed for the first)
+```bash
+python3 tools/study_metrics.py records/authoring/<session>     # writes metrics.json there
+python3 tools/run_panel.py records/authoring/<session>         # cell up; 9 episodes; needs a submission
+python3 tools/study_summary.py                                 # records/study/summary.json
+```
+`metrics.json` should show the session's episodes, cost and tokens from the transcript, kit
+calls, and the consultations requested and received.
 
 ## Run on the cell
 
@@ -120,7 +137,7 @@ AUTHORING_FEEDBACK=checker runner/run_authoring.sh sim plan_free
 ## Open items
 
 Decisions waiting on Mohammad:
-- The referee's bands (`watchdog_parts.yaml` tolerances, also told to the agent in
+- The referee's bands (`watchdog_parts.yaml` tolerances, also told to the executor agent in
   `task.yaml`): 10-20 mm and 10 deg, against fmb1's own 1 mm / 1 deg, and different for
   the two identical U parts (u_brown 10 mm, u_orange 20 mm). A part stuck halfway into its
   slot can be within 20 mm of its seat.

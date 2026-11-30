@@ -27,3 +27,7 @@ string part
 # its unit (_m, _rad, _n, _s, _m_s, _rad_s, _effort, _count), plus "frame"
 # naming the frame vectors are expressed in.
 string measurements_json
+
+# consultation only, optional ("" when none): the request_id of the consultation
+# request (topics.consultation_requests, EB7) this consultation answers.
+string request_id

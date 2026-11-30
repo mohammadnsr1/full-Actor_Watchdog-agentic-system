@@ -199,9 +199,18 @@ executor_feedback: watchdog
 # Executor baseline (docs/EXECUTOR_BASELINE.md, EB4/EB6): runner/run_baseline.sh.
 baseline:
   image: cell-authoring              # docker/authoring/Dockerfile
-  platform_mcp: 127.0.0.1:9020       # executor/platform_mcp/server.py --http (host side)
+  # The executor agent's container has a Docker network of its own (not the host's), so it cannot
+  # reach the host's loopback services (Kit bridge 9009, command server 9010). The host is the
+  # network's gateway; the platform and kit servers listen there, ROS reaches the host by unicast.
+  network: {name: cell-authoring, subnet: 172.30.57.0/24, gateway: 172.30.57.1}
+  platform_mcp: 172.30.57.1:9020     # executor/platform_mcp/server.py --http (host side, on the gateway)
   kit_bridge_port: 9009              # omni.kit.mcp bridge in Isaac (lab verbs: isaac/lab_tools)
+  kit_gateway: 172.30.57.1:9021      # the executor agent's `kit` server: executor/platform_mcp/kit_gateway.py (policy, notes)
+  kit_mcp_path: ~/omni-kit-mcp       # the omni-kit-mcp checkout whose gateway kit_gateway.py runs
   model: claude-sonnet-5             # one fixed model for both conditions (decision 7); MODEL= overrides
   wall_s: 28800                      # 8 h, as the labmate's
   budget_episodes: 18                # evaluate_planner budget
   read_only_root: true               # the container's root filesystem; tmpfs for Claude's own state
+  # The 9-seed panel of each submitted planner (tools/run_panel.py): seeds no evaluation uses
+  # (evaluate_planner counts up from 1). Meaningful once the layout has jitter ranges.
+  panel_seeds: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009]

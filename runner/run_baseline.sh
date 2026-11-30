@@ -29,6 +29,18 @@ case "$condition" in baseline|consult) ;; *) echo "condition must be baseline or
 
 cfg() { python3 -c "import yaml,sys; print(yaml.safe_load(open('config/cell.yaml'))['baseline'][sys.argv[1]])" "$1"; }
 IMAGE="$(cfg image)"; PLATFORM_MCP="$(cfg platform_mcp)"; KIT_PORT="$(cfg kit_bridge_port)"
+KIT_GW="$(cfg kit_gateway)"; KIT_MCP_PATH="$(cfg kit_mcp_path)"
+net() { python3 -c "import yaml,sys; print(yaml.safe_load(open('config/cell.yaml'))['baseline']['network'][sys.argv[1]])" "$1"; }
+NET="$(net name)"; SUBNET="$(net subnet)"; GW="$(net gateway)"
+
+# The container's own network (created once): the host is its gateway, nothing else of the host
+# is reachable, and the host's loopback-only services (Kit bridge, command server) are not at all.
+if ! docker network inspect "$NET" >/dev/null 2>&1; then
+  docker network create --driver bridge --subnet "$SUBNET" --gateway "$GW" "$NET" >/dev/null
+fi
+ip -4 addr | grep -q "inet $GW/" || { echo "the host has no address $GW: docker network $NET is not up" >&2; exit 1; }
+case "$PLATFORM_MCP $KIT_GW" in *127.0.0.1*|*localhost*)
+  echo "config/cell.yaml baseline: platform_mcp and kit_gateway must listen on $GW, not loopback" >&2; exit 1 ;; esac
 MODEL="${MODEL:-$(cfg model)}"; WALL_S="${WALL_S:-$(cfg wall_s)}"; BUDGET="$(cfg budget_episodes)"; RO="$(cfg read_only_root)"
 
 session="${task_id}-${condition}-$(date -u +%Y%m%dT%H%M%SZ)"
@@ -57,20 +69,46 @@ print(text.replace("{evaluation_budget_episodes}", budget).replace("{task_id}", 
 PY
 cat > "$root/session/mcp.json" <<JSON
 {"mcpServers": {
-  "kit": {"command": "kit-mcp", "env": {"OMNI_KIT_MCP_PORT": "$KIT_PORT", "KIT_MCP_NAMESPACE": "lab"}},
+  "kit": {"type": "http", "url": "http://$KIT_GW/mcp"},
   "platform": {"type": "http", "url": "http://$PLATFORM_MCP/mcp"}
 }}
 JSON
 
 # The platform MCP server, host side, for this session only.
-source /opt/ros/jazzy/setup.bash; source ros2_ws/install/setup.bash
-set +u; source ros2_ws/.venv/bin/activate; set -u
+set +u      # the ROS setup scripts and the venv read unset variables
+source /opt/ros/jazzy/setup.bash; source ros2_ws/install/setup.bash; source ros2_ws/.venv/bin/activate
+set -u
 PLATFORM_SESSION_DIR="$root/app" PLATFORM_RECORD_DIR="$records" PLATFORM_CONDITION="$condition" \
 PLATFORM_TASK="$root/data/tasks/$task_id/task.yaml" PLATFORM_BUDGET="$BUDGET" CELL_REPO_ROOT="$REPO" \
-    python executor/platform_mcp/server.py --http "$PLATFORM_MCP" > "$records/platform.log" 2>&1 &
+OMNI_KIT_MCP_PORT="$KIT_PORT" KIT_MCP_NAMESPACE=lab KIT_MCP_PATH="$KIT_MCP_PATH" \
+    python executor/platform_mcp/server.py --http "$PLATFORM_MCP" --kit-http "$KIT_GW" > "$records/platform.log" 2>&1 &
 platform_pid=$!
-trap 'kill $platform_pid 2>/dev/null || true' EXIT
-for _ in $(seq 50); do (echo > "/dev/tcp/${PLATFORM_MCP%:*}/${PLATFORM_MCP#*:}") 2>/dev/null && break; sleep 0.2; done
+watchdog_pid=""
+cleanup() {
+  if [ -n "$watchdog_pid" ]; then          # end the standing lab WatchDog: its own episode_end, then wait
+    ros2 topic pub --once /cell/watchdog_notices cell_planner_msgs/msg/WatchdogNotice \
+      "{kind: episode_end, detail: 'authoring_session_end: $session'}" >/dev/null 2>&1 || true
+    for _ in $(seq 60); do kill -0 "$watchdog_pid" 2>/dev/null || break; sleep 1; done
+    kill "$watchdog_pid" 2>/dev/null || true
+  fi
+  kill $platform_pid 2>/dev/null || true
+}
+trap cleanup EXIT
+for hp in "$PLATFORM_MCP" "$KIT_GW"; do
+  for _ in $(seq 50); do (echo > "/dev/tcp/${hp%:*}/${hp#*:}") 2>/dev/null && break; sleep 0.2; done
+done
+
+# consult: the standing lab WatchDog (EB7), host side, for the whole session.
+if [ "$condition" = consult ]; then
+  mkdir -p "$records/watchdog_lab"
+  WD_MODEL="$(python3 -c "import json; print(json.load(open('config/settings/watchdog.settings.json')).get('model',''))")"
+  WATCHDOG_SESSION_DIR="$records/watchdog_lab" CELL_WATCHDOG_CONSULT=1 WATCHDOG_LAB_MODE=1 \
+    claude -p 'Call get_rendered_task(part="system_prompt") and then get_rendered_task(part="task"). Load system_prompt as your standing instructions and task as your opening task, then begin your role.' \
+      --mcp-config config/mcp/watchdog.lab.mcp.json --strict-mcp-config \
+      --settings config/settings/watchdog.settings.json --output-format stream-json --verbose \
+      ${WD_MODEL:+--model "$WD_MODEL"} > "$records/watchdog_lab/transcript.jsonl" 2>&1 &
+  watchdog_pid=$!
+fi
 
 python3 - "$records/agent_config.json" <<PY
 import json, sys
@@ -85,7 +123,7 @@ if [ "$RO" = "True" ]; then
 fi
 echo "session $session: /app = $root/app; transcript -> $records/transcript.jsonl" >&2
 set +e
-docker_args=(--rm --network host --cap-drop ALL --security-opt no-new-privileges "${ro_args[@]}"
+docker_args=(--rm --network "$NET" --cap-drop ALL --security-opt no-new-privileges "${ro_args[@]}"
     -v "$root/app:/app:rw" -v "$root/app/evaluations:/app/evaluations:ro" -v "$root/data:/data:ro"
     -v "$root/session:/session:ro" -v "$root/cellroot:/opt/cell/repo:ro"
     -v "$REPO/ros2_ws/install/cell_planner_msgs:/opt/cell/cell_planner_msgs:ro"
@@ -93,7 +131,10 @@ docker_args=(--rm --network host --cap-drop ALL --security-opt no-new-privileges
     -v "$REPO/ros2_ws/install/cell_backend_sim:/opt/cell/cell_backend_sim:ro"
     -v "$REPO/ros2_ws/install/isaac_trajectory_bridge:/opt/cell/isaac_trajectory_bridge:ro"
     -v "$(ls -d "$REPO"/ros2_ws/install/robot_backend/lib/python3*/site-packages/robot_backend/utils):/opt/cell/py/robot_backend/utils:ro"
-    -e ANTHROPIC_API_KEY -e MODEL="$MODEL" -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" -e CELL_TASK_DATA=/data)
+    -e ANTHROPIC_API_KEY -e MODEL="$MODEL" -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" -e CELL_TASK_DATA=/data
+    -e ROS_HOME=/tmp/ros -e ROS_LOG_DIR=/tmp/ros/log      # the root filesystem is read-only; /tmp is tmpfs
+    -e FASTDDS_BUILTIN_TRANSPORTS=UDPv4   # Fast DDS: no shared memory across the container's own /dev/shm
+    -e ROS_STATIC_PEERS="$GW")             # discovery by unicast to the host across the Docker bridge
 if [ "${SHELL_ONLY:-0}" = 1 ]; then       # a shell in the container with every mount, no agent (checks)
     docker run -it "${docker_args[@]}" "$IMAGE" shell
     exit 0

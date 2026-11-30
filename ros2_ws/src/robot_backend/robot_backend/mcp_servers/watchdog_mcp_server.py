@@ -328,8 +328,11 @@ _WATCHDOG_WAITABLE_TYPES: tuple[str, ...] = (
     "monitor_fire", "monitor_armed", "monitor_disarmed", "halt", "verdict", "run_verdict",
     "watchdog_ready", "frames_captured", "look", "observation", "ruling", "consultation", "acceptance",
 )
+# EB7: lab events (/cell/lab_events: what the authoring agent changed by hand between
+# episodes, never physics) and consultation requests (the executor asks; consult only).
+LAB_EVENT_TYPES: tuple[str, ...] = ("lab_event", "consultation_request")
 _WAITABLE_EVENT_TYPES: tuple[str, ...] = (
-    *PHYSICAL_EVENT_KINDS, EPISODE_END_EVENT_TYPE, *_WATCHDOG_WAITABLE_TYPES,
+    *PHYSICAL_EVENT_KINDS, EPISODE_END_EVENT_TYPE, *LAB_EVENT_TYPES, *_WATCHDOG_WAITABLE_TYPES,
 )
 
 
@@ -347,6 +350,22 @@ def _waitable_event_type_definitions() -> list[dict[str, Any]]:
         "description": "The episode runner declared the episode over; acceptance is now due.",
         "payload_fields": {"kind": "str", "detail": "str"},
         "origin": "episode_runner",
+    })
+    out.append({
+        "event_type": "lab_event",
+        "description": "The authoring agent changed the scene by hand between episodes (reset, set, restore, "
+                       "move_robot) or an evaluation started or ended. Declared, not physics: motion that follows "
+                       "it is the lab's, not an executed planner's.",
+        "payload_fields": {"kind": "str", "objects": "list[str]", "detail": "dict", "sim_time_s": "float"},
+        "origin": "lab",
+    })
+    out.append({
+        "event_type": "consultation_request",
+        "description": "The executor asks for a consultation (consult condition only). Answer with "
+                       "issue_consultation(..., request_id=<its request_id>). It may describe the executor's plan; "
+                       "judge against the requirements, not the plan.",
+        "payload_fields": {"request_id": "str", "topic": "str", "detail": "str", "part": "str", "plan": "str", "from": "str"},
+        "origin": "executor_request",
     })
     by_type = {d["event_type"]: d for d in available_event_type_definitions()}
     for name in _WATCHDOG_WAITABLE_TYPES:
@@ -752,6 +771,9 @@ def _ensure_watchdog() -> WatchDogContext:
         _wd_cfg = _cfg_section(_cell_cfg, "watchdog")
         _mode = str(_wd_cfg.get("mode", "record_only") or "record_only")
         _consult = bool(_wd_cfg.get("consult", False))
+        _env_consult = os.environ.get("CELL_WATCHDOG_CONSULT", "").strip().lower()
+        if _env_consult:                   # per-session override (EB7 consult condition)
+            _consult = _env_consult in ("1", "true", "yes")
         _targets = [str(_platform().get("motion", "cancel_service"))]
         _targets += [str(t) for t in (_halt_cfg.get("extra_cancel_targets") or []) if t]
         # Rulings and real halts are announced on the notices topic; the
@@ -2835,6 +2857,9 @@ if mcp is not None:
         replace the cancelled motion; the gripper is left alone.
         """
         command = "halt_execution"
+        from robot_backend.watchdog.recorder import lab_mode
+        if lab_mode():
+            return _error(command, "lab mode: consultation only, no halts (issue_consultation instead)")
         try:
             ctx = _ensure_watchdog()
             result = ctx.halt_client.halt("agent_manual", detail)
@@ -2882,6 +2907,10 @@ if mcp is not None:
         command = "signal_ready"
         step_id = None
         phase = None
+        from robot_backend.watchdog.recorder import lab_mode
+        if lab_mode():
+            return _error(command, "lab mode: the standing lab session never signals ready (evaluation episodes "
+                                   "have their own WatchDog; your signal would release theirs)")
         try:
             if scope != "run":
                 raise ValueError('scope must be "run": there are no steps or phases to signal.')
@@ -3111,6 +3140,7 @@ if mcp is not None:
         evidence_sources: list[str],
         part: str | None = None,
         measurements: dict[str, Any] | None = None,
+        request_id: str = "",
     ) -> dict[str, Any]:
         """Consult the executor, unprompted, in free-form text: what you
         observed physically that bears on reaching the required tolerance
@@ -3128,6 +3158,9 @@ if mcp is not None:
         authoring agent with the episode feedback; also published on the
         notices topic for the running planner when the cell's consult setting
         is on.
+
+        request_id: when this consultation answers a consultation_request event
+        (the executor asked), that event's request_id; empty when unprompted.
         """
         command = "issue_consultation"
         try:
@@ -3141,11 +3174,11 @@ if mcp is not None:
                 raise ValueError(f"unknown evidence_sources {unknown}; valid: {list(_EVIDENCE_SOURCES)}")
             published = False
             if ctx.consult and ctx.notices is not None:
-                ctx.notices.publish_consultation(part, clean_text, clean)
+                ctx.notices.publish_consultation(part, clean_text, clean, str(request_id or ""))
                 published = True
             shared = _is_shared_source(sources)
             payload = ConsultationPayload(part=part, text=clean_text, measurements=clean, published_to_planner=published,
-                                          evidence_sources=sources, shared_source=shared)
+                                          evidence_sources=sources, shared_source=shared, request_id=str(request_id or ""))
             event = make_event("consultation", payload)
             ctx.event_bus.publish(event)
             with _RUN_LOCK:

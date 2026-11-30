@@ -3,8 +3,9 @@
 # and /data read-only, nothing else of the repo.
 #
 # Sim is one Jazzy graph (docs/ARCHITECTURE.md section 9), so the image is Jazzy on
-# Ubuntu 24.04 like the host: the agent may echo the cell's topics (decision 11) with
-# the same distro. The repo's message package comes in as a read-only mount of
+# Ubuntu 24.04 like the host: the executor agent may echo the cell's topics (decision 11)
+# with the same distro. The container runs on a Docker network of its own (config/cell.yaml
+# baseline.network), never the host's: the host's loopback services stay out of reach. The repo's message package comes in as a read-only mount of
 # ros2_ws/install/cell_planner_msgs (runner/run_baseline.sh), not as a copy.
 #
 # Build (BuildKit; the kit-mcp gateway comes from the omni-kit-mcp checkout):

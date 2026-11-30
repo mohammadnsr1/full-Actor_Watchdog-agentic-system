@@ -298,6 +298,32 @@ def event_wrapper(record: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
+AUTHORING_SESSION_END = "authoring_session_end"
+
+
+def lab_mode() -> bool:
+    """WATCHDOG_LAB_MODE=1: the standing WatchDog session of an authoring session (EB7)."""
+    import os
+
+    return os.environ.get("WATCHDOG_LAB_MODE", "").strip().lower() in ("1", "true", "yes")
+
+
+def consult_enabled() -> bool:
+    """Consultations on for this session: CELL_WATCHDOG_CONSULT, else config/cell.yaml watchdog.consult."""
+    import os
+
+    env = os.environ.get("CELL_WATCHDOG_CONSULT", "").strip().lower()
+    if env:
+        return env in ("1", "true", "yes")
+    try:
+        from robot_backend.cell_config import load_cell_config, section
+
+        cfg, _ = load_cell_config()
+        return bool(section(cfg, "watchdog").get("consult", False))
+    except Exception:
+        return False
+
 class EvidenceRecorder:
     """Rolling recorder for joint states, object TF poses, and executor events."""
 
@@ -397,6 +423,16 @@ class EvidenceRecorder:
                 WatchdogNotice, _platform_topic("watchdog_notices"), self._on_notice_msg, 20
             )
         )
+        # EB7: lab events (sim only; empty topic on hardware) and consultation requests
+        # (the executor asks; only when consultations are on for this session).
+        lab_topic = str(_platform().get_optional("topics", "lab_events", default="") or "")
+        if lab_topic:
+            self._subs.append(node.create_subscription(
+                String, lab_topic, lambda m: self._on_json_event(m, "lab_event", "lab"), 50))
+        req_topic = str(_platform().get_optional("topics", "consultation_requests", default="") or "")
+        if req_topic and consult_enabled():
+            self._subs.append(node.create_subscription(
+                String, req_topic, lambda m: self._on_json_event(m, "consultation_request", "executor_request"), 50))
         # WatchDog's pose channel: camera2's pose topic. On sim in
         # ground_truth mode the cell publishes simulator truth there; the
         # name of the pipeline is recorded on every sample and verdict.
@@ -617,12 +653,35 @@ class EvidenceRecorder:
         except Exception as exc:
             self._log_warn(f"WatchDog physical-event callback failed: {exc}")
 
+    def _on_json_event(self, msg: Any, event_type: str, origin: str) -> None:
+        """A lab event or a consultation request (std_msgs/String JSON) as a waitable record."""
+        try:
+            import json
+
+            payload = json.loads(str(msg.data))
+            if not isinstance(payload, dict):
+                return
+            now = wall_ns()
+            record = {"wall_ns_received": now, "envelope_wall_ns": None, "wall_ns": now, "wall_ns_source": "received",
+                      "event_type": event_type, "origin": origin, "payload": payload,
+                      "envelope": {"event_type": event_type, "origin": origin, "payload": payload}}
+            with self.lock:
+                self.events.append(record)
+                self._wait_events.append(record)
+            self.wake_event.set()
+        except Exception as exc:
+            self._log_warn(f"WatchDog {event_type} callback failed: {exc}")
+
     def _on_notice_msg(self, msg: Any) -> None:
         try:
             from robot_backend.watchdog.physical import notice_record
 
             record = notice_record(msg, wall_ns())
             if record is None:
+                return
+            # A standing lab session (EB7) outlives the evaluation episodes it sees: only the
+            # authoring session's own end, not an episode's, ends it.
+            if lab_mode() and not str(record["payload"].get("detail", "")).startswith(AUTHORING_SESSION_END):
                 return
             with self.lock:
                 self.events.append(record)

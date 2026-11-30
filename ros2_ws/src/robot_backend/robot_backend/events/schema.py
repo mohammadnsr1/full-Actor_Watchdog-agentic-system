@@ -589,6 +589,7 @@ class ConsultationPayload(BaseModel):
     published_to_planner: bool
     evidence_sources: list[str] = []
     shared_source: bool = False
+    request_id: str = ""
 
 
 class AcceptancePayload(BaseModel):

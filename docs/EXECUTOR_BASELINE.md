@@ -233,7 +233,7 @@ MoveIt's planner.
 
 ### EB4. Authoring container
 
-**Built offline 2026-11-25**: `docker/authoring/` (Jazzy, not Humble: the sim graph is one distro), `runner/run_baseline.sh`, `tools/stage_task_data.py`; the planner-side packages and a config subset are mounted read-only under `/opt/cell`. Not yet: an egress allowlist (host networking).
+**Built offline 2026-11-25**: `docker/authoring/` (Jazzy, not Humble: the sim graph is one distro), `runner/run_baseline.sh`, `tools/stage_task_data.py`; the planner-side packages and a config subset are mounted read-only under `/opt/cell`. 2026-11-30: its own Docker network instead of the host's (section 5). Not yet: an egress allowlist (the container reaches the internet through Docker's NAT, needed for the model API).
 
 - Image from `docker/humble/`: ROS 2 Humble, this repo's message and backend
   packages built, `mcp` pinned, Claude Code CLI pinned, omni-kit-mcp client.
@@ -269,6 +269,17 @@ imports). Starting scaffold: a skeleton that returns
 
 ### EB7. WatchDog in the lab (`consult` only)
 
+**Built offline 2026-11-30** (live check in `docs/NEXT_STEPS.md`): the standing lab session
+(`config/mcp/watchdog.lab.mcp.json`, `agents/config/watchdog_agent_lab.yaml`,
+`agents/prompts/watchdog_task_lab.txt`; `WATCHDOG_LAB_MODE=1`: only an
+`authoring_session_end` notice ends it, `signal_ready` and `halt_execution` refused), new
+waitable events `lab_event` and `consultation_request`, `issue_consultation(request_id=)`
+and `WatchdogNotice.request_id`; executor side `request_consultation` /
+`read_consultations` and `watchdog_notes` on every `platform` and `kit` result
+(`executor/platform_mcp/consult.py`, one cursor), `Worker.request_consultation`, the
+per-session switch `CELL_WATCHDOG_CONSULT`, evaluation start/end as lab events, the
+`consult` prompt layer. Not built: rotating a long WatchDog session.
+
 - One standing plan-blind session for the authoring session, woken by physics
   and lab events, consultation only.
 - Consultations reach the agent through both MCP servers: every `kit` and
@@ -284,6 +295,8 @@ imports). Starting scaffold: a skeleton that returns
 
 ### EB8. Protocol and metrics
 
+**Built offline 2026-11-30**: `tools/study_metrics.py`, `tools/run_panel.py` (`config/cell.yaml baseline.panel_seeds`), `tools/study_summary.py`; consultations and requests logged by the platform (`consultations.jsonl`).
+
 Per authoring run: episodes used up to the first PASS (or none), wall time,
 tokens and cost from the stream-json usage, lab calls, consultations issued.
 Then the 9-seed panel of the submitted planner. Three runs per condition,
@@ -292,8 +305,17 @@ same model, same opening seed set. Results under `records/study/`.
 ## 5. Independence holes to close
 
 - `run_python` executes inside Kit on the host and can read host files
-  (`records/`, `config/requirements/`). Log every call's code; refuse code that
-  names repo paths outside the task view; containerising Isaac is the full fix.
+  (`records/`, `config/requirements/`). **Done 2026-11-30 for the path the agent is
+  given**: the agent's `kit` server is a host-side gateway
+  (`executor/platform_mcp/kit_gateway.py`) that logs every call and refuses code naming
+  host paths, the environment, shells or stage saving, and files outside `records/lab/`
+  and `/tmp/lab/`. **Closed 2026-11-30, live-checked the same day**: the container no longer uses
+  the host network. It has a Docker network of its own (`config/cell.yaml baseline.network`,
+  172.30.57.0/24); the platform and kit servers listen on its gateway 172.30.57.1, the Kit
+  bridge (9009) and the command server (9010) listen on the host's loopback only, so the
+  executor agent reaches the simulator only through the gateway. ROS crosses by Fast DDS
+  unicast (`ROS_STATIC_PEERS`). Remaining by design: `run_python` itself runs in Kit with the
+  host user's rights, so the policy is a logged denylist; containerising Isaac is the full fix.
 - Shared ROS domain: accepted (decision 11).
 
 ## 6. Open questions

@@ -122,7 +122,7 @@ class NoticePublisher:
         msg.detail = reason
         self._pub.publish(msg)
 
-    def publish_consultation(self, part: str | None, text: str, measurements: dict[str, Any]) -> None:
+    def publish_consultation(self, part: str | None, text: str, measurements: dict[str, Any], request_id: str = "") -> None:
         import json
 
         msg = self._Notice()
@@ -131,6 +131,7 @@ class NoticePublisher:
         msg.part = part or ""
         msg.detail = text
         msg.measurements_json = json.dumps(measurements, sort_keys=True) if measurements else ""
+        msg.request_id = request_id or ""
         self._pub.publish(msg)
 
     def publish_halt(self, halt_id: str, detail: str) -> None:

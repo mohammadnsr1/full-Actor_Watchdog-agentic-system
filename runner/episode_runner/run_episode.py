@@ -409,7 +409,8 @@ def main(argv: list[str] | None = None) -> int:
     manifest: dict[str, Any] = {
         "episode_id": episode_id, "created_wall_time_iso": utc_iso(), "platform": args.platform,
         "assembly": args.assembly, "layout": args.layout, "seed": args.seed, "watchdog": args.watchdog,
-        "watchdog_mode": (cell.get("watchdog") or {}).get("mode"), "watchdog_consult": (cell.get("watchdog") or {}).get("consult"),
+        "watchdog_mode": (cell.get("watchdog") or {}).get("mode"), "watchdog_consult": (os.environ.get("CELL_WATCHDOG_CONSULT", "").strip().lower() in ("1", "true", "yes")
+                             if os.environ.get("CELL_WATCHDOG_CONSULT", "").strip() else (cell.get("watchdog") or {}).get("consult")),
         "budgets": {"episode_sim_s": sim_budget, "episode_wall_guard_s": wall_guard},
         "inputs": {
             "task": file_record(task_path, REPO), "requirements": file_record(req_path, REPO), "layout": file_record(layout_path, REPO),

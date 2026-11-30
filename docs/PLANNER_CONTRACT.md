@@ -79,6 +79,7 @@ service, frame or joint name literal.
 | TCP pose | TF `frames.world` -> `frames.tcp` (robot_state_publisher on joint states; `world -> base_link` is static); the templates' `Worker.tcp_pose()`. With a part pose from the executor channel, taken with the arm at rest, it gives the part's pose in the hand (the plan-given template inserts with it) |
 | Direct motion | the templates' `Worker.move_joints(goal, duration_s?, max_speed?)` (a quintic joint path straight to the motion backend, default cap 0.5 rad/s) and `Worker.jog(delta, frame="tool"\|"world")` (a straight Cartesian TCP move); no planning and **no collision checking**: for small known moves, e.g. wiggling a part that did not go fully in (EB3) |
 | WatchDog notices | `topics.watchdog_notices` (`WatchdogNotice`), only when `config/cell.yaml watchdog.consult` is true: `halt` and the `ruling` that answers it, and `consultation` (section 6) |
+| Consultation requests | `Worker.request_consultation(topic, detail, part, plan)` on `topics.consultation_requests`, only when consultations are on (`watchdog.consult` or `CELL_WATCHDOG_CONSULT`); the answer arrives through `Worker.consultations()` with the returned `request_id` (EB7) |
 | Physical events | `topics.physical_events` (read only) |
 
 ## 4. What the planner must not touch

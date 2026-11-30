@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
 import threading
 import time
 from typing import Any
@@ -83,6 +84,9 @@ class Worker:
         self.plan_joints = self.node.create_client(PlanToJoints, f"{ns}/plan_to_joints", callback_group=self.cb)
         self.facts = self.node.create_publisher(ExecutorFact, self.platform.topic("executor_facts"), 50)
         self.consult = bool((self.cell.get("watchdog") or {}).get("consult", False))
+        env_consult = os.environ.get("CELL_WATCHDOG_CONSULT", "").strip().lower()
+        if env_consult:                    # per-session override (the baseline's consult condition)
+            self.consult = env_consult in ("1", "true", "yes")
         self._notices: list[Any] = []
         self._notice_lock = threading.Lock()
         if self.consult:
@@ -136,8 +140,30 @@ class Worker:
                 measurements = json.loads(n.measurements_json) if n.measurements_json else {}
             except ValueError:
                 measurements = {}
-            out.append({"index": i, "part": n.part, "text": n.detail, "measurements": measurements, "wall_time_iso": n.wall_time_iso})
+            out.append({"index": i, "part": n.part, "text": n.detail, "measurements": measurements, "wall_time_iso": n.wall_time_iso,
+                        "request_id": getattr(n, "request_id", "")})
         return out
+
+    def request_consultation(self, topic: str, detail: str, part: str = "", plan: str = "") -> str:
+        """Ask the WatchDog for a consultation (only when consultations are on). topic: a few
+        words; detail: what you want to know; plan: optionally, what you intend to do. The
+        answer arrives later through consultations(), carrying the returned request_id."""
+        import json
+        import uuid
+
+        if not self.consult:
+            raise StepFailed("request_consultation: consultations are off for this session")
+        if not hasattr(self, "_requests"):
+            from std_msgs.msg import String
+
+            self._String = String
+            self._requests = self.node.create_publisher(String, self.platform.topic("consultation_requests"), 10)
+        request_id = uuid.uuid4().hex[:12]
+        self._requests.publish(self._String(data=json.dumps(
+            {"request_id": request_id, "topic": str(topic)[:200], "detail": str(detail)[:4000], "part": str(part),
+             "plan": str(plan)[:8000], "from": "planner"}, sort_keys=True)))
+        log.info("consultation request %s: %s", request_id, topic)
+        return request_id
 
     def wait_for_ruling(self, since_index: int, timeout_s: float) -> Any:
         """The first halt notice after since_index and the ruling with its halt_id."""

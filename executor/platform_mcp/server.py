@@ -48,6 +48,7 @@ import anyio  # noqa: E402
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 
 import delivery  # noqa: E402
+from consult import BOARD  # noqa: E402
 from feedback import filter_verdict  # noqa: E402
 from runner.episode_runner.manifest import tree_hash  # noqa: E402
 from runner.jsonl import JsonlLog  # noqa: E402
@@ -57,6 +58,23 @@ DEFAULT_BUDGET = 18
 CONDITIONS = {"baseline": ("checker", "none"), "consult": ("both", "plan_blind")}   # feedback mode, runner --watchdog
 FRAMES_KEPT_PER_S = 1.0          # recorder frames copied into the evidence (about 1 per sim second)
 mcp = FastMCP("platform")
+
+
+def _tool(fn: Any) -> Any:
+    """mcp.tool(), with the WatchDog's undelivered consultations (consult condition) added to
+    every dict result as `watchdog_notes` (consult.py)."""
+    import functools
+    import inspect
+
+    if inspect.iscoroutinefunction(fn):
+        @functools.wraps(fn)
+        async def wrapped(*a: Any, **k: Any) -> Any:
+            return BOARD.attach_notes(await fn(*a, **k))
+    else:
+        @functools.wraps(fn)
+        def wrapped(*a: Any, **k: Any) -> Any:
+            return BOARD.attach_notes(fn(*a, **k))
+    return mcp.tool()(wrapped)
 
 
 def _utc() -> str:
@@ -118,7 +136,7 @@ async def _check(s: Session) -> dict[str, Any]:
     return await delivery.check_delivery(s.artifact, REPO / "executor" / "planner_templates", _planner_env())
 
 
-@mcp.tool()
+@_tool
 async def check_delivery() -> dict[str, Any]:
     """Check artifact/ as evaluate_planner will before any episode: manifest.yaml, the
     contract lint, and that the entrypoint serves exactly execute_task(task_ref)."""
@@ -160,6 +178,13 @@ def _copy_evidence(episode_id: str, dst: Path) -> dict[str, Any]:
     return {"copied": copied}
 
 
+def _episode_env(s: Session) -> dict[str, str]:
+    env = _planner_env()
+    if s.condition == "consult":           # the per-episode WatchDog consults, the planner hears it; no halts
+        env["CELL_WATCHDOG_CONSULT"] = "1"
+    return env
+
+
 def _run_episode(s: Session, snapshot: Path, episode_id: str, seed: int, watchdog: str, sim_s: float) -> dict[str, Any]:
     cmd = [str(REPO / "runner" / "episode_runner" / "run.sh"), "--planner", str(snapshot), "--task", str(s.task),
            "--assembly", "fmb_assembly_2", "--seed", str(seed), "--episode-id", episode_id, "--watchdog", watchdog]
@@ -167,7 +192,7 @@ def _run_episode(s: Session, snapshot: Path, episode_id: str, seed: int, watchdo
     if sim_s:
         cmd += ["--budget-sim-s", str(min(float(sim_s), cap) if cap else float(sim_s))]
     started = time.monotonic()
-    proc = subprocess.run(cmd, cwd=str(REPO), env=_planner_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    proc = subprocess.run(cmd, cwd=str(REPO), env=_episode_env(s), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, errors="replace")
     verdict_path = REPO / "records" / episode_id / "verdict.json"
     verdict = json.loads(verdict_path.read_text()) if verdict_path.is_file() else {
@@ -190,7 +215,7 @@ def _verdict_text(fb: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-@mcp.tool()
+@_tool
 async def evaluate_planner(episodes: int = 1, seed: int | None = None) -> dict[str, Any]:
     """Freeze artifact/ and run 1-3 fresh episodes with it on the cell (each resets the
     scene with its seed, calls execute_task once, and is judged). Evidence goes to
@@ -215,6 +240,7 @@ async def evaluate_planner(episodes: int = 1, seed: int | None = None) -> dict[s
     first = int(seed) if seed is not None else int(s.state["next_seed"])
     ev: dict[str, Any] = {"n": n, "artifact_sha256": tree_hash(s.artifact)["sha256"], "snapshot": str(snapshot),
                           "started_wall_time_iso": _utc(), "episodes": []}
+    BOARD.lab_event("evaluation_started", {"evaluation": n, "episodes": int(episodes)})
     for i in range(int(episodes)):
         sd = first + i
         episode_id = f"{s.name}-e{n:04d}-{i + 1}-s{sd}"
@@ -228,6 +254,7 @@ async def evaluate_planner(episodes: int = 1, seed: int | None = None) -> dict[s
         charged = r["entry"]["outcome"] in ("success", "failure")
         s.state["charged"] += int(charged)
         ev["episodes"].append({**r["entry"], "charged": charged, "evidence": s.shown(ep_dir), **evidence})
+    BOARD.lab_event("evaluation_ended", {"evaluation": n})
     s.state["next_seed"] = max(int(s.state["next_seed"]), first + int(episodes))
     ev["ended_wall_time_iso"] = _utc()
     ev["completed"] = any(e["charged"] for e in ev["episodes"])
@@ -239,7 +266,7 @@ async def evaluate_planner(episodes: int = 1, seed: int | None = None) -> dict[s
     return {**summary, "evidence_dir": s.shown(out_dir)}
 
 
-@mcp.tool()
+@_tool
 def submit_work(state: str, report: str = "report.md") -> dict[str, Any]:
     """Record your submission: state 'done' (you delivered a planner; refused unless
     evaluate_planner completed on artifact/ exactly as it stands now) or 'stopped' (you did
@@ -267,6 +294,25 @@ def submit_work(state: str, report: str = "report.md") -> dict[str, Any]:
     return {"ok": True, "state": state, "artifact_sha256": sha}
 
 
+# -- consultations (consult condition) -------------------------------------------
+
+@_tool
+def request_consultation(topic: str, detail: str, part: str = "", plan: str = "") -> dict[str, Any]:
+    """Ask the WatchDog for a consultation (consult condition): topic, a few words; detail, what you
+    want to know or what puzzles you; part, if one; plan, optionally what you intend to do. The
+    WatchDog judges against the task's requirements, not your plan. Its answer arrives later as a
+    watchdog_note on a tool result (or via read_consultations), carrying the returned request_id."""
+    return BOARD.request(topic, detail, part, plan)
+
+
+@_tool
+def read_consultations(since: int = 0) -> dict[str, Any]:
+    """Every consultation the WatchDog sent in this session from index `since` (consult condition)."""
+    if not BOARD.enabled:
+        return {"error": "consultations are off in this session's condition"}
+    return {"consultations": BOARD.since(since), "requests": len(BOARD.requests)}
+
+
 # -- host-side lab verbs ------------------------------------------------------------
 
 _W: Any = None
@@ -292,7 +338,7 @@ def _lab_event(w: Any, kind: str, detail: dict[str, Any]) -> None:
                                                "source": "platform_mcp", "wall_time_iso": _utc()}, sort_keys=True)))
 
 
-@mcp.tool()
+@_tool
 async def move_robot(joints: dict[str, float] | None = None, tool_delta: dict[str, Any] | None = None, frame: str = "tool",
                      speed: float = 0.3) -> dict[str, Any]:
     """Move the arm directly, between episodes: `joints` {name: rad} along a smooth joint path
@@ -325,7 +371,7 @@ async def move_robot(joints: dict[str, float] | None = None, tool_delta: dict[st
     return result
 
 
-@mcp.tool()
+@_tool
 async def robot_health() -> dict[str, Any]:
     """The controllers' side of robot health (arm action server, fresh joint states,
     planning service) and the simulator's (the lab verb robot_health)."""
@@ -361,6 +407,8 @@ async def robot_health() -> dict[str, Any]:
 def _shutdown() -> None:
     """Stop the lab worker's ROS threads before the interpreter exits (otherwise the
     C++ executor thread aborts the process at exit: "terminate called ...")."""
+    if BOARD.enabled:
+        BOARD.shutdown()
     if _W is not None:
         try:
             _W.shutdown()
@@ -380,11 +428,30 @@ def main() -> None:
     atexit.register(_shutdown)
     ap = argparse.ArgumentParser()
     ap.add_argument("--http", default="", help="host:port for streamable HTTP (default: stdio)")
+    ap.add_argument("--kit-http", default="", help="host:port to also serve the `kit` gateway (kit_gateway.py)")
     args = ap.parse_args()
+    if os.environ.get("PLATFORM_CONDITION", "baseline") == "consult":
+        BOARD.attach(os.environ.get("CELL_PLATFORM", "sim"))
+        if os.environ.get("PLATFORM_RECORD_DIR"):
+            BOARD.log = JsonlLog(Path(os.environ["PLATFORM_RECORD_DIR"]) / "consultations.jsonl")
     if args.http:
         host, port = args.http.rsplit(":", 1)
         mcp.settings.host, mcp.settings.port = host, int(port)
-        mcp.run("streamable-http")
+        if args.kit_http:
+            import kit_gateway
+
+            kh, kp = args.kit_http.rsplit(":", 1)
+            rec = os.environ.get("PLATFORM_RECORD_DIR")
+            kit = kit_gateway.build(BOARD, Path(rec) if rec else None, kh, int(kp))
+
+            async def _both() -> None:
+                async with anyio.create_task_group() as tg:
+                    tg.start_soon(mcp.run_streamable_http_async)
+                    tg.start_soon(kit.run_streamable_http_async)
+
+            anyio.run(_both)
+        else:
+            mcp.run("streamable-http")
     else:
         mcp.run()
     # Shut ROS down and leave before the interpreter's teardown, which would abort on the

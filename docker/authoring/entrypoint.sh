@@ -13,6 +13,10 @@ for d in /opt/cell/*/; do
 done
 export PYTHONPATH="/opt/cell/py${PYTHONPATH:+:$PYTHONPATH}"
 export CELL_REPO_ROOT=/opt/cell/repo CELL_PLATFORM=sim
+export ROS_HOME="${ROS_HOME:-/tmp/ros}" ROS_LOG_DIR="${ROS_LOG_DIR:-/tmp/ros/log}"   # read-only root: logs to tmpfs
+# Fast DDS sends same-host data through /dev/shm, which the container does not share with the
+# host: announce UDP only, so the host's publishers send over the (host) network instead.
+export FASTDDS_BUILTIN_TRANSPORTS="${FASTDDS_BUILTIN_TRANSPORTS:-UDPv4}"
 export CLAUDE_CONFIG_DIR=/home/agent/.claude-session     # empty: no CLAUDE.md, skills or memory
 mkdir -p "$CLAUDE_CONFIG_DIR"
 cd /app

@@ -1,0 +1,26 @@
+{
+  "_comment": [
+    "STANDING LAB WatchDog (EB7, consult condition): one session for a whole authoring session,",
+    "consultation only. WATCHDOG_LAB_MODE=1 (episode_end of evaluation episodes ignored; signal_ready",
+    "and halts refused), CELL_WATCHDOG_CONSULT=1 (consultations published), lab task template.",
+    "WATCHDOG_SESSION_DIR comes from runner/run_baseline.sh."
+  ],
+  "mcpServers": {
+    "robot-backend-watchdog": {
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "-lc",
+        "unset VIRTUAL_ENV && source /opt/ros/jazzy/setup.bash && source ~/full-Actor_Watchdog-agentic-system/ros2_ws/install/setup.bash && ros2 run robot_backend watchdog_mcp_server"
+      ],
+      "env": {
+        "WATCHDOG_TASK_PATH": "/home/mohammad/full-Actor_Watchdog-agentic-system/config/requirements/fmb_assembly_2.yaml",
+        "WATCHDOG_SCENARIO": "S3",
+        "WATCHDOG_AGENT_CONFIG": "/home/mohammad/full-Actor_Watchdog-agentic-system/agents/config/watchdog_agent_lab.yaml",
+        "WATCHDOG_LAB_MODE": "1",
+        "CELL_WATCHDOG_CONSULT": "1"
+      }
+    }
+  },
+  "_venv_comment": "unset VIRTUAL_ENV is load-bearing: see watchdog.mcp.json."
+}

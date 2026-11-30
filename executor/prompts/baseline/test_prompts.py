@@ -16,3 +16,10 @@ def test_cited_docs_exist_and_placeholders_present():
 def test_no_watchdog_in_the_baseline_text():
     text = "".join(p.read_text() for p in [HERE / "platform.md", HERE / "assembly.md", *(HERE / "docs").glob("*.md")])
     assert "watchdog" not in text.lower() and "consult" not in text.lower()
+
+
+def test_consult_layer_names_only_real_tools():
+    text = (HERE / "consult.md").read_text()
+    for name in ("request_consultation", "read_consultations", "watchdog_notes", "Worker.consultations",
+                 "Worker.request_consultation"):
+        assert name in text, name
