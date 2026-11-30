@@ -83,6 +83,7 @@ def test_budget_charges_completed_episodes_only(platform):
     r = asyncio.run(S.evaluate_planner(episodes=2))
     assert r["budget"] == {"charged": 1, "left": 3, "of": 4}                 # failure charged, invalid not
     assert [e["seed"] for e in r["episodes"]] == [1, 2] and r["evidence_dir"] == "/app/evaluations/0001"
+    assert all(e["episode_id"].startswith(S.session().app.parent.name + "-e0001-") for e in r["episodes"])   # not "app-..."
     ev = S.session().app / "evaluations" / "0001"
     assert json.loads((ev / "evaluation.json").read_text())["evaluation"] == 1
     assert "outcome: failure" in (ev / "episode-1" / "verdict.txt").read_text()

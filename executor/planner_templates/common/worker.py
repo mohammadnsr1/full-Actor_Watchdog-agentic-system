@@ -197,7 +197,7 @@ class Worker:
             self._tf = tf2_ros.Buffer()
             self._tf_listener = tf2_ros.TransformListener(self._tf, self.node)
 
-    def tcp_pose(self, wait_s: float = 2.0) -> dict[str, Any]:
+    def tcp_pose(self, wait_s: float = 5.0) -> dict[str, Any]:
         """The TCP link's current pose in the world frame, from TF (robot_state_publisher
         on joint_states; world -> base_link is static). Read it with the arm at rest:
         TF and the pose channel are not sampled at the same instant."""
@@ -207,8 +207,13 @@ class Worker:
         from geometry import obs_pose
 
         self._ensure_tf()
+        # A new listener needs the static transforms and a first joint-state transform; wait in
+        # wall time (the lookup's own timeout gives up on frames it has never heard of).
+        deadline = time.monotonic() + wait_s
+        while not self._tf.can_transform(self.world, self.tip, Time()) and time.monotonic() < deadline:
+            time.sleep(0.05)
         try:
-            tf = self._tf.lookup_transform(self.world, self.tip, Time(), timeout=Duration(seconds=wait_s))
+            tf = self._tf.lookup_transform(self.world, self.tip, Time(), timeout=Duration(seconds=0.5))
         except Exception as exc:  # noqa: BLE001  (tf2 raises several lookup exception types)
             raise StepFailed(f"no TF {self.world} -> {self.tip}: {exc}")
         t, q = tf.transform.translation, tf.transform.rotation

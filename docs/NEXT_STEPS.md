@@ -1,6 +1,6 @@
 # Next steps
 
-Updated 2026-11-25. Current state and what to do next; kept current as we go.
+Updated 2026-11-30. Current state and what to do next; kept current as we go.
 How it fits together: `docs/ARCHITECTURE.md`. How we got here: `docs/PROGRESS.md`.
 The executor-baseline plan and decisions: `docs/EXECUTOR_BASELINE.md`.
 
@@ -8,11 +8,16 @@ The executor-baseline plan and decisions: `docs/EXECUTOR_BASELINE.md`.
 
 - Sim cell, fmb1 stage: the plan-given template places 4/4 (`fmb1-given-s1`,
   seeds 0 and 2). The nominal layout has no jitter, so seeds do not vary the start yet.
-- Built offline 2026-11-25, **waiting for the live check below**: EB2 (task records,
-  checker modulo symmetry and the interchangeable U pair), EB3 (lab verbs in Kit and on
-  the host, lab events), EB4 (authoring container and session launcher), EB5 (baseline
-  prompt layers and docs), EB6 (platform MCP: delivery check, budgeted evaluation,
-  submission). Nothing since caf08cc is committed.
+- Built 2026-11-25: EB2 (task records, checker modulo symmetry and the interchangeable
+  U pair), EB3 (lab verbs in Kit and on the host, lab events), EB4 (authoring container
+  and session launcher), EB5 (baseline prompt layers and docs), EB6 (platform MCP:
+  delivery check, budgeted evaluation, submission).
+- Live check: **A, B, C passed** (2026-11-25 and 11-30). Fixed on the way: `verify_assembly`
+  under Kit's Python 3.11 (module registration), 3 saved render products cleaned from the
+  stage, platform episode ids named after the session (were `app-...`), `robot_health`
+  waits for the first joint state, the worker starts TF at creation and `tcp_pose` waits
+  for the frames, the platform server exits without the C++ abort. **D (container) next.**
+  Not committed since a5d3f41: the platform and worker fixes of 11-30.
 - Rebuilt here (`colcon build --packages-select ...`): `cell_platform_interfaces`,
   `robot_backend`, `cell_backend_sim`, `sim_moveit_bringup`.
 

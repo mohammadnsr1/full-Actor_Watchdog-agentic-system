@@ -73,6 +73,8 @@ class Session:
         if not d:
             raise RuntimeError("PLATFORM_SESSION_DIR is not set (start the session with runner/run_baseline.sh)")
         self.app = Path(d).resolve()
+        # run_baseline.sh's layout is <session>/app: the session is the parent's name
+        self.name = self.app.parent.name if self.app.name == "app" else self.app.name
         self.agent_root = os.environ.get("PLATFORM_AGENT_ROOT", "/app")
         self.records = Path(os.environ.get("PLATFORM_RECORD_DIR") or REPO / "records" / "authoring" / self.app.name).resolve()
         self.records.mkdir(parents=True, exist_ok=True)
@@ -86,7 +88,7 @@ class Session:
         self.evaluations.mkdir(parents=True, exist_ok=True)
         self.state_path = self.records / "session.json"
         self.state = json.loads(self.state_path.read_text()) if self.state_path.is_file() else {
-            "session": self.app.name, "started_wall_time_iso": _utc(), "task": str(self.task), "condition": self.condition,
+            "session": self.name, "started_wall_time_iso": _utc(), "task": str(self.task), "condition": self.condition,
             "budget": self.budget, "charged": 0, "next_seed": 1, "evaluations": [], "submitted": None, "lab": []}
 
     def save(self) -> None:
@@ -215,7 +217,7 @@ async def evaluate_planner(episodes: int = 1, seed: int | None = None) -> dict[s
                           "started_wall_time_iso": _utc(), "episodes": []}
     for i in range(int(episodes)):
         sd = first + i
-        episode_id = f"{s.app.name}-e{n:04d}-{i + 1}-s{sd}"
+        episode_id = f"{s.name}-e{n:04d}-{i + 1}-s{sd}"
         r = await anyio.to_thread.run_sync(_run_episode, s, snapshot, episode_id, sd, watchdog, float(check.get("budget_sim_s") or 0))
         fb = {"outcome": r["verdict"].get("outcome"), **filter_verdict(r["verdict"], mode)}
         ep_dir = out_dir / f"episode-{i + 1}"
@@ -279,6 +281,7 @@ def _worker() -> Any:
         from std_msgs.msg import String
 
         _W._lab_pub = _W.node.create_publisher(String, _W.platform.topic("lab_events"), 10)
+        _W._ensure_tf()                         # start filling the TF buffer now, not at the first move
     return _W
 
 
@@ -330,7 +333,12 @@ async def robot_health() -> dict[str, Any]:
         out: dict[str, Any] = {}
         try:
             w = _worker()
-            snap = w.backends.motion.joint_state(max_age_s=1.0)
+            snap = None
+            for _ in range(30):                     # a new node needs a moment for the first message
+                snap = w.backends.motion.joint_state(max_age_s=1.0)
+                if snap is not None:
+                    break
+                time.sleep(0.1)
             out["joint_states_fresh"] = snap is not None
             out["arm_action_ready"] = bool(w.backends.motion._client.server_is_ready())
             out["planning_service_ready"] = bool(w.plan_pose.service_is_ready())
@@ -350,7 +358,26 @@ async def robot_health() -> dict[str, Any]:
     return await anyio.to_thread.run_sync(_probe)
 
 
+def _shutdown() -> None:
+    """Stop the lab worker's ROS threads before the interpreter exits (otherwise the
+    C++ executor thread aborts the process at exit: "terminate called ...")."""
+    if _W is not None:
+        try:
+            _W.shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            import rclpy
+
+            rclpy.try_shutdown()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def main() -> None:
+    import atexit
+
+    atexit.register(_shutdown)
     ap = argparse.ArgumentParser()
     ap.add_argument("--http", default="", help="host:port for streamable HTTP (default: stdio)")
     args = ap.parse_args()
@@ -360,6 +387,10 @@ def main() -> None:
         mcp.run("streamable-http")
     else:
         mcp.run()
+    # Shut ROS down and leave before the interpreter's teardown, which would abort on the
+    # executor's C++ threads ("terminate called without an active exception").
+    _shutdown()
+    os._exit(0)                     # stdout may already be closed by the MCP client: nothing to flush
 
 
 if __name__ == "__main__":
