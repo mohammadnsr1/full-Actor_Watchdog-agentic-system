@@ -20,6 +20,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from session_events import EVENTS
+
 
 def _utc() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f") + "Z"
@@ -34,8 +36,7 @@ class Board:
         self._pub_req: Any = None
         self._pub_lab: Any = None
         self._String: Any = None
-        self.enabled = False
-        self.log: Any = None          # a runner.jsonl JsonlLog: every consultation and request (EB8 metrics)
+        self.enabled = False          # requests, receipts and deliveries go to events_executor.jsonl (EVENTS)
 
     # -- pure bookkeeping ----------------------------------------------------------
     def add(self, part: str, text: str, measurements_json: str, request_id: str, wall_time_iso: str) -> None:
@@ -48,25 +49,26 @@ class Board:
         with self.lock:
             note["index"] = len(self.notes)
             self.notes.append(note)
-        if self.log is not None:
-            self.log.write("consultation", **note)
+        EVENTS.emit("consultation_received", **note)
 
-    def undelivered(self) -> list[dict[str, Any]]:
-        """Notes since the last call (and mark them delivered)."""
+    def undelivered(self, via: str = "") -> list[dict[str, Any]]:
+        """Notes since the last call (and mark them delivered with the result of tool `via`)."""
         with self.lock:
             out = self.notes[self.delivered:]
             self.delivered = len(self.notes)
+        if out:
+            EVENTS.emit("consultation_delivered", indices=[n["index"] for n in out], via=via)
         return [dict(n) for n in out]
 
     def since(self, index: int = 0) -> list[dict[str, Any]]:
         with self.lock:
             return [dict(n) for n in self.notes[max(0, int(index)):]]
 
-    def attach_notes(self, result: Any) -> Any:
+    def attach_notes(self, result: Any, via: str = "") -> Any:
         """A tool result with the undelivered notes added (dict results only)."""
         if not self.enabled or not isinstance(result, dict):
             return result
-        notes = self.undelivered()
+        notes = self.undelivered(via)
         return {**result, "watchdog_notes": notes} if notes else result
 
     # -- ROS ---------------------------------------------------------------------------
@@ -108,8 +110,7 @@ class Board:
         self._pub_req.publish(self._String(data=json.dumps(payload, sort_keys=True)))
         with self.lock:
             self.requests.append(payload)
-        if self.log is not None:
-            self.log.write("consultation_request", **payload)
+        EVENTS.emit("consultation_requested", **payload)
         return {"ok": True, "request_id": request_id,
                 "note": "the answer arrives as a watchdog_note (or read_consultations) carrying this request_id"}
 

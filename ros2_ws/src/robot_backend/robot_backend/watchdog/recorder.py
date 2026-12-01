@@ -360,6 +360,8 @@ class EvidenceRecorder:
         }
         self.events: collections.deque[dict[str, Any]] = collections.deque(maxlen=5000)
         self._wait_events: collections.deque[dict[str, Any]] = collections.deque(maxlen=1000)
+        # events the wake queue lost to its bound while no wait drained it (the agent was behind)
+        self.wait_events_dropped = 0
         # Shared by object ids and cell frame ids -- both are "a TF lookup
         # that just failed", the same kind of staleness regardless of which
         # side of the object/frame distinction it's on.
@@ -634,7 +636,7 @@ class EvidenceRecorder:
             kind = record["event_type"]
             with self.lock:
                 self.events.append(record)
-                self._wait_events.append(record)
+                self._queue_wait(record)
                 self.last_physical_event = record
                 self.physical_counts[kind] = self.physical_counts.get(kind, 0) + 1
                 if kind == "motion_started":
@@ -667,7 +669,7 @@ class EvidenceRecorder:
                       "envelope": {"event_type": event_type, "origin": origin, "payload": payload}}
             with self.lock:
                 self.events.append(record)
-                self._wait_events.append(record)
+                self._queue_wait(record)
             self.wake_event.set()
         except Exception as exc:
             self._log_warn(f"WatchDog {event_type} callback failed: {exc}")
@@ -685,7 +687,7 @@ class EvidenceRecorder:
                 return
             with self.lock:
                 self.events.append(record)
-                self._wait_events.append(record)
+                self._queue_wait(record)
                 self.episode_ended = True
                 self.episode_end_record = record
             self.wake_event.set()
@@ -743,7 +745,7 @@ class EvidenceRecorder:
             with self.lock:
                 self.events.append(record)
                 if not is_self_emitted:
-                    self._wait_events.append(record)
+                    self._queue_wait(record)
             # The held span and the release auto-disarm are driven by
             # physical events (part_lifted / part_released), see
             # _on_physical_msg; nothing here reacts to executor skill events.
@@ -955,6 +957,22 @@ class EvidenceRecorder:
             if not samples:
                 return None
             return self._pose_tuple_to_dict(samples[-1])
+
+    def _queue_wait(self, record: dict[str, Any]) -> None:
+        """Queue one event for wait_for_event (caller holds self.lock). A full queue drops its
+        oldest event; the drop is counted, so the agent is told how much it missed."""
+        if len(self._wait_events) >= (self._wait_events.maxlen or 0):
+            self.wait_events_dropped += 1
+        self._wait_events.append(record)
+
+    def wait_backlog(self) -> dict[str, Any]:
+        """How far behind the waiting agent is: events still queued, the oldest one's age."""
+        with self.lock:
+            queued = len(self._wait_events)
+            oldest = self._wait_events[0].get("wall_ns") if queued else None
+            dropped = self.wait_events_dropped
+        return {"queued": queued, "oldest_age_sec": round((wall_ns() - oldest) / 1e9, 1) if oldest else None,
+                "dropped_total": dropped}
 
     def pop_wait_events(
         self, event_types: set[str] | None = None

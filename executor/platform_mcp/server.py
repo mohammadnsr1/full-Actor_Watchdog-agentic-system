@@ -51,7 +51,7 @@ import delivery  # noqa: E402
 from consult import BOARD  # noqa: E402
 from feedback import filter_verdict  # noqa: E402
 from runner.episode_runner.manifest import tree_hash  # noqa: E402
-from runner.jsonl import JsonlLog  # noqa: E402
+from session_events import EVENTS  # noqa: E402
 
 MAX_EPISODES_PER_CALL = 3
 DEFAULT_BUDGET = 18
@@ -69,11 +69,11 @@ def _tool(fn: Any) -> Any:
     if inspect.iscoroutinefunction(fn):
         @functools.wraps(fn)
         async def wrapped(*a: Any, **k: Any) -> Any:
-            return BOARD.attach_notes(await fn(*a, **k))
+            return BOARD.attach_notes(await fn(*a, **k), via="platform." + fn.__name__)
     else:
         @functools.wraps(fn)
         def wrapped(*a: Any, **k: Any) -> Any:
-            return BOARD.attach_notes(fn(*a, **k))
+            return BOARD.attach_notes(fn(*a, **k), via="platform." + fn.__name__)
     return mcp.tool()(wrapped)
 
 
@@ -201,7 +201,7 @@ def _run_episode(s: Session, snapshot: Path, episode_id: str, seed: int, watchdo
              "outcome": verdict.get("outcome"), "stage": verdict.get("stage")}
     if not verdict_path.is_file():
         entry["runner_output_tail"] = proc.stdout.splitlines()[-60:]
-    JsonlLog(s.records / "evals.jsonl").write("episode", **entry)
+    EVENTS.emit("episode_ended", **entry)
     return {"entry": entry, "verdict": verdict}
 
 
@@ -241,6 +241,8 @@ async def evaluate_planner(episodes: int = 1, seed: int | None = None) -> dict[s
     ev: dict[str, Any] = {"n": n, "artifact_sha256": tree_hash(s.artifact)["sha256"], "snapshot": str(snapshot),
                           "started_wall_time_iso": _utc(), "episodes": []}
     BOARD.lab_event("evaluation_started", {"evaluation": n, "episodes": int(episodes)})
+    EVENTS.emit("evaluation_started", evaluation=n, episodes=int(episodes), first_seed=first,
+                artifact_sha256=ev["artifact_sha256"], snapshot=str(snapshot))
     for i in range(int(episodes)):
         sd = first + i
         episode_id = f"{s.name}-e{n:04d}-{i + 1}-s{sd}"
@@ -255,6 +257,8 @@ async def evaluate_planner(episodes: int = 1, seed: int | None = None) -> dict[s
         s.state["charged"] += int(charged)
         ev["episodes"].append({**r["entry"], "charged": charged, "evidence": s.shown(ep_dir), **evidence})
     BOARD.lab_event("evaluation_ended", {"evaluation": n})
+    EVENTS.emit("evaluation_ended", evaluation=n, outcomes=[e["outcome"] for e in ev["episodes"]],
+                charged=s.state["charged"], left=s.budget - s.state["charged"])
     s.state["next_seed"] = max(int(s.state["next_seed"]), first + int(episodes))
     ev["ended_wall_time_iso"] = _utc()
     ev["completed"] = any(e["charged"] for e in ev["episodes"])
@@ -291,6 +295,8 @@ def submit_work(state: str, report: str = "report.md") -> dict[str, Any]:
                             "wall_time_iso": _utc(), "charged": s.state["charged"],
                             "replaces": (s.state["submitted"] or {}).get("wall_time_iso")}
     s.save()
+    EVENTS.emit("work_submitted", state=state, artifact_sha256=sha, charged=s.state["charged"],
+                replaces=s.state["submitted"]["replaces"])
     return {"ok": True, "state": state, "artifact_sha256": sha}
 
 
@@ -368,6 +374,7 @@ async def move_robot(joints: dict[str, float] | None = None, tool_delta: dict[st
     s = session()
     s.state["lab"].append({"verb": "move_robot", "wall_time_iso": _utc(), "joints": joints, "tool_delta": tool_delta})
     s.save()
+    EVENTS.emit("robot_moved", joints=joints, tool_delta=tool_delta, frame=frame, tcp=result.get("tcp"))
     return result
 
 
@@ -404,6 +411,19 @@ async def robot_health() -> dict[str, Any]:
     return await anyio.to_thread.run_sync(_probe)
 
 
+def allow_host(app: Any, host: str) -> None:
+    """Keep the MCP library's DNS-rebinding protection, and accept the address the server
+    listens on: by default it accepts only loopback Host headers, so the container's requests
+    to the Docker gateway (172.30.57.1) were refused with 421 Misdirected Request."""
+    from mcp.server.transport_security import TransportSecuritySettings
+
+    cur = app.settings.transport_security or TransportSecuritySettings()
+    hosts = list(cur.allowed_hosts) + [f"{host}:*"]
+    origins = list(cur.allowed_origins) + [f"http://{host}:*"]
+    app.settings.transport_security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True, allowed_hosts=sorted(set(hosts)), allowed_origins=sorted(set(origins)))
+
+
 def _shutdown() -> None:
     """Stop the lab worker's ROS threads before the interpreter exits (otherwise the
     C++ executor thread aborts the process at exit: "terminate called ...")."""
@@ -430,19 +450,22 @@ def main() -> None:
     ap.add_argument("--http", default="", help="host:port for streamable HTTP (default: stdio)")
     ap.add_argument("--kit-http", default="", help="host:port to also serve the `kit` gateway (kit_gateway.py)")
     args = ap.parse_args()
+    if os.environ.get("PLATFORM_RECORD_DIR"):
+        EVENTS.open(Path(os.environ["PLATFORM_RECORD_DIR"]) / "events_executor.jsonl")
+        EVENTS.emit("session_started", condition=os.environ.get("PLATFORM_CONDITION", "baseline"),
+                    task=os.environ.get("PLATFORM_TASK"), budget=int(os.environ.get("PLATFORM_BUDGET") or DEFAULT_BUDGET))
     if os.environ.get("PLATFORM_CONDITION", "baseline") == "consult":
         BOARD.attach(os.environ.get("CELL_PLATFORM", "sim"))
-        if os.environ.get("PLATFORM_RECORD_DIR"):
-            BOARD.log = JsonlLog(Path(os.environ["PLATFORM_RECORD_DIR"]) / "consultations.jsonl")
     if args.http:
         host, port = args.http.rsplit(":", 1)
         mcp.settings.host, mcp.settings.port = host, int(port)
+        allow_host(mcp, host)
         if args.kit_http:
             import kit_gateway
 
             kh, kp = args.kit_http.rsplit(":", 1)
-            rec = os.environ.get("PLATFORM_RECORD_DIR")
-            kit = kit_gateway.build(BOARD, Path(rec) if rec else None, kh, int(kp))
+            kit = kit_gateway.build(BOARD, kh, int(kp))
+            allow_host(kit, kh)
 
             async def _both() -> None:
                 async with anyio.create_task_group() as tg:
@@ -456,6 +479,7 @@ def main() -> None:
         mcp.run()
     # Shut ROS down and leave before the interpreter's teardown, which would abort on the
     # executor's C++ threads ("terminate called without an active exception").
+    EVENTS.emit("session_ended")
     _shutdown()
     os._exit(0)                     # stdout may already be closed by the MCP client: nothing to flush
 

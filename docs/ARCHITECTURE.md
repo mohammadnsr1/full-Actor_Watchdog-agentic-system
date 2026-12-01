@@ -270,8 +270,15 @@ records/<episode_id>/
   executor/planner.jsonl         the planner's log
   executor/planner.stderr.jsonl  the planner process's raw stderr
   watchdog/                WatchDog session dir, transcript.jsonl, agent_config_watchdog.json
-records/authoring/<session>/
-  agent_config.json  session.json  evals.jsonl
+records/authoring/<session>/                 (executor baseline, runner/run_baseline.sh)
+  transcript.jsonl           the executor agent's Claude Code stream-json, whole
+  mcp_calls_executor.jsonl   its tool calls, one line each, live (tools/agent_calls.py),
+                             the format of the WatchDog's mcp_calls_watchdog.jsonl
+  events_executor.jsonl      session events: evaluations, episodes, lab actions, kit refusals,
+                             consultations requested/received/delivered, submission
+  agent_config.json  session.json  snapshots/  platform.log  exit.json  metrics.json
+  watchdog_lab/              consult: the lab WatchDog agent's transcript, mcp_calls_watchdog.jsonl,
+                             events_watchdog.jsonl
 records/pick_check/<stamp>.json
 ```
 
@@ -372,9 +379,18 @@ One codebase, two platforms, one ROS 2 distro per graph. Platform selection is
   `executor/workspace/baseline/<session>/{app,data,session,cellroot}`, starts the platform
   server, and runs the container for up to 8 h; records in `records/authoring/<session>/`.
 - **`kit` gateway** (`executor/platform_mcp/kit_gateway.py`, port 9021, same process as the
-  platform): omni-kit-mcp's gateway with a policy hook (every call logged to
-  `kit_calls.jsonl`; `run_python` refused on host paths, the environment, shells, stage
-  saving; files only under `records/lab/`, `/tmp/lab/`).
+  platform): omni-kit-mcp's gateway with a policy hook (`run_python` refused on host paths,
+  the environment, shells, stage saving; files only under `records/lab/`, `/tmp/lab/`;
+  refusals and scene-changing lab verbs are `kit_call_refused` / `lab_action` events).
+- **Session records**: the executor agent's are laid out like the WatchDog's: a call log
+  (`mcp_calls_executor.jsonl`, followed live from the transcript by `tools/agent_calls.py`,
+  every tool: `claude_code` built-ins, `kit`, `platform`) and an event log
+  (`events_executor.jsonl`, `executor/platform_mcp/session_events.py`, the WatchDog's
+  envelope: `seq`, `event_type`, `wall_time_iso`, `payload`).
+- **Stopping**: the container runs in the background under `wait`, and the platform
+  server, the lab WatchDog agent and the call-log follower in their own sessions
+  (`setsid`), so Ctrl-C reaches only the launcher, whose cleanup stops them in order:
+  container, follower, lab WatchDog agent (`authoring_session_end`), platform.
 - **Network**: the container is on its own Docker network (`baseline.network`,
   172.30.57.0/24). The host is its gateway 172.30.57.1, where the platform (9020) and kit
   gateway (9021) listen; the Kit bridge (9009) and command server (9010) listen on the
@@ -382,9 +398,11 @@ One codebase, two platforms, one ROS 2 distro per graph. Platform selection is
   `ROS_STATIC_PEERS=172.30.57.1`; internet (the model API) through Docker's NAT.
 - **Consult condition (EB7)**: a standing lab WatchDog (`config/mcp/watchdog.lab.mcp.json`,
   `WATCHDOG_LAB_MODE`: ends only on `authoring_session_end`, never signals ready or halts)
-  woken by physics, `lab_event` and `consultation_request` (`/cell/consultation_requests`);
-  its `issue_consultation(request_id=)` reaches the agent as `watchdog_notes` on every
-  `platform`/`kit` result (`consult.py`, one cursor, logged to `consultations.jsonl`) and
+  woken by its own monitors, physics, `lab_event` and `consultation_request`
+  (`/cell/consultation_requests`). Its monitors never halt (mode forced to `record_only`,
+  `halt_on_fire` refused). Every wake reports `lag` (first event's age, still queued, dropped
+  by the bounded wake queue). Its `issue_consultation(request_id=)` reaches the agent as
+  `watchdog_notes` on every `platform`/`kit` result (`consult.py`, one cursor) and
   the running planner (`Worker.consultations()`); `request_consultation` from the agent
   (platform) or the planner (`Worker.request_consultation`). Evaluation episodes run with
   `CELL_WATCHDOG_CONSULT=1` (their own WatchDog, consultations on, halts off).

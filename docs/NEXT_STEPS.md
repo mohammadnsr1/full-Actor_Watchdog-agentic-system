@@ -1,6 +1,6 @@
 # Next steps
 
-Updated 2026-11-30. Current state and what to do next; kept current as we go.
+Updated 2026-11-30 (evening). Current state and what to do next; kept current as we go.
 How it fits together: `docs/ARCHITECTURE.md`. How we got here: `docs/PROGRESS.md`.
 The executor-baseline plan and decisions: `docs/EXECUTOR_BASELINE.md`.
 
@@ -29,69 +29,40 @@ The executor-baseline plan and decisions: `docs/EXECUTOR_BASELINE.md`.
 
 ## Live check: EB7, the consult condition (2026-11-30)
 
-Built offline: the standing lab WatchDog, consultation requests and answers, notes on
-every tool result, the host-side `kit` gateway with its policy. Rebuilt here:
-`cell_planner_msgs` (new `WatchdogNotice.request_id`) and `robot_backend`. From the repo
-root, the cell up as before.
+Done: **D2** (the container's own network), **F** (gateway and platform without an agent),
+**G** first run (both agents connected; the executor agent read `/data`, probed the stage
+with `run_python`, used `lab__reset_scene/resolve/checkpoint/set/verify_assembly/restore`,
+began writing its planner; stopped by hand at 13 min). Fixed after G (offline, tested):
+- Ctrl-C hung (the container sat in `timeout`'s own process group, out of Ctrl-C's reach)
+  and interrupted the lab WatchDog agent instead. Now: Ctrl-C stops the session in order
+  (container, call-log follower, lab WatchDog agent on `authoring_session_end`, platform),
+  printing each step; `exit.json` says `interrupted`.
+- The executor agent's records now read like the WatchDog's: `mcp_calls_executor.jsonl`
+  (every tool call, one line, written live) and `events_executor.jsonl` (evaluations,
+  episodes, lab actions, refusals, consultations, submission). Gone: `kit_calls.jsonl`,
+  `consultations.jsonl`, `evals.jsonl`.
+- The lab WatchDog agent armed no monitors (its task never asked): it now arms them,
+  never halting (`halt_on_fire` refused, mode forced to `record_only`), re-arms after a fire
+  or a scene reset, and each wake reports its `lag` (event age, queued, dropped).
+- Rebuilt here: `robot_backend`. Nothing else to restart; no image rebuild.
 
-**D2. The container's own network** — **passed 2026-11-30** (ROS across the bridge at 40 Hz, 9009/9010 refused, 9020/9021 open, model API reachable)
+**G2. The consult session again** (costs tokens; ~20 min)
 ```bash
-SHELL_ONLY=1 runner/run_baseline.sh baseline       # creates docker network cell-authoring once
+WALL_S=1200 runner/run_baseline.sh consult
 ```
-Inside the container:
+In a second terminal, the executor agent and the lab WatchDog agent side by side:
 ```bash
-ros2 topic echo /joint_states --once | head -3            # a message: ROS crosses the bridge
-ros2 topic hz /clock --window 50                          # about 40 Hz; Ctrl-C
-(echo > /dev/tcp/127.0.0.1/9009) && echo OPEN || echo closed     # closed: the bridge is not the container's
-(echo > /dev/tcp/172.30.57.1/9009) && echo OPEN || echo closed   # closed: Kit binds loopback only
-(echo > /dev/tcp/172.30.57.1/9010) && echo OPEN || echo closed   # closed: the command server too
-(echo > /dev/tcp/172.30.57.1/9020) && echo OPEN || echo closed   # OPEN: the platform server
-(echo > /dev/tcp/172.30.57.1/9021) && echo OPEN || echo closed   # OPEN: the kit gateway
-curl -sI https://api.anthropic.com | head -1                       # an HTTP status: the model API is reachable
-exit
+S=$(ls -td records/authoring/*consult* | head -1)
+tail -f $S/mcp_calls_executor.jsonl | jq -c '{t: .wall_time_iso[11:19], server, tool, ok, s: .elapsed_sec}'
+tail -f $S/events_executor.jsonl | jq -c '{t: .wall_time_iso[11:19], event_type, payload}'
+tail -f $S/watchdog_lab/mcp_calls_watchdog.jsonl | jq -c '{t: .wall_time_iso[11:19], tool, ok, s: .elapsed_sec}'
 ```
-If the ROS lines stay silent: `sudo ufw status` on the host (a firewall dropping UDP from
-the Docker bridge is the usual cause; allow `172.30.57.0/24`), and tell me what it says.
-
-**E. Restart what changed**
-1. Relaunch `sim_moveit_bringup` and re-run `start_in_script_editor.py` (the message
-   changed; old nodes would drop the new field).
-2. No image rebuild is needed: the container now reaches `kit` over HTTP on the host
-   (9021), not through its own `kit-mcp`.
-
-**F. The gateway and the platform together, no agent** (ROS + `ros2_ws/.venv` sourced)
-```bash
-PLATFORM_SESSION_DIR=$PWD/executor/workspace/baseline/_check/app PLATFORM_RECORD_DIR=$PWD/records/authoring/_check \
-PLATFORM_CONDITION=consult OMNI_KIT_MCP_PORT=9009 KIT_MCP_NAMESPACE=lab \
-  python executor/platform_mcp/server.py --http 127.0.0.1:9020 --kit-http 127.0.0.1:9021
-```
-In another terminal (ROS sourced), watch `ros2 topic echo /cell/consultation_requests`, then
-```bash
-python tools/kit_call.py 9021 lab__resolve '{"ref": "tcp"}'                 # a pose
-python tools/kit_call.py 9021 run_python '{"code": "import subprocess"}'     # refused by the lab policy
-python tools/kit_call.py 9021 get_file '{"path": "/etc/hostname"}'           # refused
-python tools/kit_call.py 9020 request_consultation '{"topic": "test", "detail": "hello"}'
-```
-The request appears on the echo; `records/authoring/_check/kit_calls.jsonl` lists the three
-kit calls with the two refusals. Then publish a fake answer and see it delivered once:
-```bash
-ros2 topic pub --once /cell/watchdog_notices cell_planner_msgs/msg/WatchdogNotice "{kind: consultation, detail: 'test answer', request_id: 'r1'}"
-python tools/kit_call.py 9021 lab__resolve '{"ref": "tcp"}'      # ends with watchdog_notes: test answer
-python tools/kit_call.py 9020 read_consultations '{}'            # the same note, index 0
-python tools/kit_call.py 9021 lab__resolve '{"ref": "tcp"}'      # no notes now (delivered once)
-```
-Stop the server (Ctrl-C).
-
-**G. A short consult session** (costs tokens: the executor agent and the lab WatchDog agent)
-```bash
-ANTHROPIC_API_KEY=... WALL_S=1200 runner/run_baseline.sh consult
-```
-In `records/authoring/<session>/`: `watchdog_lab/transcript.jsonl` shows the WatchDog
-loading the lab task and waiting; `kit_calls.jsonl` the agent's kit calls; `transcript.jsonl`
-the agent. If the agent calls `request_consultation`, the WatchDog's transcript shows a
-`consultation_request` wake and an `issue_consultation` with that `request_id`, and the
-agent's next tool result carries it in `watchdog_notes`. At the end the lab WatchDog stops
-on `authoring_session_end`.
+Expect: calls appear within a second of happening; `lab_action` events for `reset_scene`,
+`set`, `restore`; the lab WatchDog agent calls `arm_custom_monitor` before its first
+`wait_for_event`, and `watchdog_lab/events_watchdog.jsonl` is no longer empty; its waits
+carry `lag`. **Press Ctrl-C after ~10 min**: the launcher prints the cleanup steps and
+returns within about a minute; `docker ps` shows no `authoring-*` container, and
+`ps aux | grep -E "platform_mcp|claude -p"` nothing of the session. Send me the folder name.
 
 **H. The study tools on that session** (no cell needed for the first)
 ```bash
@@ -99,8 +70,24 @@ python3 tools/study_metrics.py records/authoring/<session>     # writes metrics.
 python3 tools/run_panel.py records/authoring/<session>         # cell up; 9 episodes; needs a submission
 python3 tools/study_summary.py                                 # records/study/summary.json
 ```
-`metrics.json` should show the session's episodes, cost and tokens from the transcript, kit
-calls, and the consultations requested and received.
+
+## After EB7: what is left on the sim side
+
+1. **A session that reaches an evaluation** (G3): `WALL_S=7200` consult, to see
+   `evaluate_planner` with the episode WatchDog agent, the lab WatchDog agent quiet in
+   between, a submission, and H's panel on it.
+2. **cuRobo on sim** (planned with MoveIt so far). Needs: the cuRobo environment
+   (`ros2_ws/src/cell_planning_curobo/INSTALL.md` section 1, this machine's RTX A4500,
+   driver 580), `planner.curobo.python`, and the RG2 collision spheres
+   (`config/robot/rg2_collision_spheres.yaml` is empty; the backend refuses to start
+   without them; can be fitted offline from the RG2 meshes). Then `planner.backend: curobo`,
+   relaunch the bringup, and the plan-given template on seeds 0-2 against the MoveIt runs.
+3. **Decisions before the study runs** (Open items below): the referee's bands, layout
+   jitter for the panel seeds, camera1's placement frames in the baseline condition.
+4. **The study**: full 8 h sessions, baseline and consult, a few each; `run_panel.py` on
+   each submission; `study_summary.py`.
+5. Not built: WatchDog session rotation for 8 h sessions (context growth); an egress
+   allowlist for the container.
 
 ## Run on the cell
 

@@ -295,7 +295,7 @@ per-session switch `CELL_WATCHDOG_CONSULT`, evaluation start/end as lab events, 
 
 ### EB8. Protocol and metrics
 
-**Built offline 2026-11-30**: `tools/study_metrics.py`, `tools/run_panel.py` (`config/cell.yaml baseline.panel_seeds`), `tools/study_summary.py`; consultations and requests logged by the platform (`consultations.jsonl`).
+**Built offline 2026-11-30**: `tools/study_metrics.py`, `tools/run_panel.py` (`config/cell.yaml baseline.panel_seeds`), `tools/study_summary.py`; consultations and requests are events of the platform (`events_executor.jsonl`), the tool calls come from `mcp_calls_executor.jsonl` (`tools/agent_calls.py`).
 
 Per authoring run: episodes used up to the first PASS (or none), wall time,
 tokens and cost from the stream-json usage, lab calls, consultations issued.

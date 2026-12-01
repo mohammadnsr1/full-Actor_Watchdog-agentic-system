@@ -770,6 +770,9 @@ def _ensure_watchdog() -> WatchDogContext:
         _halt_cfg = _cfg_section(_cell_cfg, "watchdog", "halt")
         _wd_cfg = _cfg_section(_cell_cfg, "watchdog")
         _mode = str(_wd_cfg.get("mode", "record_only") or "record_only")
+        from robot_backend.watchdog.recorder import lab_mode as _lab_mode
+        if _lab_mode():                    # the standing lab WatchDog never stops the arm (EB7)
+            _mode = "record_only"
         _consult = bool(_wd_cfg.get("consult", False))
         _env_consult = os.environ.get("CELL_WATCHDOG_CONSULT", "").strip().lower()
         if _env_consult:                   # per-session override (EB7 consult condition)
@@ -992,6 +995,15 @@ def _resolve_provenance_object(
     if declared:
         return declared, "declared", None
     return None, None, None
+
+
+def _refuse_lab_halt(halt_on_fire: bool) -> None:
+    """The standing lab WatchDog (EB7) observes and consults; its monitors never halt."""
+    from robot_backend.watchdog.recorder import lab_mode
+
+    if halt_on_fire and lab_mode():
+        raise ValueError("lab mode: halt_on_fire is refused (the lab WatchDog never halts); "
+                         "arm the monitor without it and consult on what it sees.")
 
 
 def _resolve_arm_object_id(ctx: WatchDogContext, monitor: Any) -> str | None:
@@ -1352,6 +1364,10 @@ def _drain_wait(
             "wake": first.get("event_type"),
             "event": event_wrapper(first),
             "additional_events": [event_wrapper(event) for event in events[1:]],
+            # how far behind this wake is: the first event's age, what is still queued, what the
+            # bounded queue dropped while nothing drained it
+            "lag": {"first_event_age_sec": round((wall_ns() - int(first.get("wall_ns") or wall_ns())) / 1e9, 1),
+                    **ctx.recorder.wait_backlog()},
         }
         _observe_drained_events(drained)
         return drained
@@ -1765,6 +1781,7 @@ if mcp is not None:
         """
         command = "arm_monitor"
         try:
+            _refuse_lab_halt(halt_on_fire)
             ctx = _ensure_watchdog()
             if object_id is not None:
                 known = ctx.registry.get("objects") or {}
@@ -2013,6 +2030,7 @@ if mcp is not None:
         """
         command = "arm_custom_monitor"
         try:
+            _refuse_lab_halt(halt_on_fire)
             if purpose not in MONITOR_PURPOSES:
                 raise ValueError(
                     f"purpose must be one of {list(MONITOR_PURPOSES)}, got {purpose!r}."

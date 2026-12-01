@@ -68,3 +68,24 @@ def test_consultation_payload_and_notice_carry_request_id():
     pub._pub = SimpleNamespace(publish=sent.append)
     pub.publish_consultation("u_brown", "text", {}, "r1")
     assert sent[0].request_id == "r1" and sent[0].kind == "consultation"
+
+
+def test_wake_queue_counts_what_it_drops_and_reports_backlog():
+    rec = _rec()
+    n = rec._wait_events.maxlen + 5
+    for i in range(n):
+        rec._on_json_event(SimpleNamespace(data='{"kind": "set", "i": %d}' % i), "lab_event", "lab")
+    b = rec.wait_backlog()
+    assert b["queued"] == rec._wait_events.maxlen and b["dropped_total"] == 5 and b["oldest_age_sec"] is not None
+    got = rec.pop_wait_events(None)
+    assert got[0]["payload"]["i"] == 5                       # the oldest five were the ones dropped
+    assert rec.wait_backlog() == {"queued": 0, "oldest_age_sec": None, "dropped_total": 5}
+
+
+def test_lab_monitors_never_halt():
+    from pathlib import Path
+
+    src = (Path(__file__).resolve().parents[1] / "robot_backend" / "mcp_servers" / "watchdog_mcp_server.py").read_text()
+    assert src.count("_refuse_lab_halt(halt_on_fire)") == 2      # arm_monitor and arm_custom_monitor
+    assert 'if _lab_mode():                    # the standing lab WatchDog never stops the arm (EB7)\n            _mode = "record_only"' in src
+    assert '"lag": {"first_event_age_sec"' in src

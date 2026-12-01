@@ -3,9 +3,11 @@
 It is omni-kit-mcp's own gateway (kit_mcp.server: the bridge's `lab.*` tools as `lab__*`, plus
 run_python and the file builtins), served over loopback HTTP from the platform process, with:
 
-    policy     every call logged to <record dir>/kit_calls.jsonl; run_python refused when its code
-               names the host's private places or reaches for a shell, files only under the lab's
-               own folders (records/lab/, /tmp/lab/). A denylist: the log is the real control.
+    policy     run_python refused when its code names the host's private places or reaches for a
+               shell, files only under the lab's own folders (records/lab/, /tmp/lab/). A denylist:
+               the record is the real control. Every call is in mcp_calls_executor.jsonl (from the
+               transcript, tools/agent_calls.py); refusals and the lab verbs that change the scene
+               are also events (events_executor.jsonl: kit_call_refused, lab_action).
     notes      the WatchDog's undelivered consultations appended to every result (consult
                condition), from the same Board as the platform tools, so each arrives once.
 
@@ -30,6 +32,9 @@ DENY_IN_CODE = (
     "os.system", "os.popen", "pty.", "socket", "shutil.rmtree", "save_stage", "saveas", "save(",
 )
 FILE_TOOLS = ("put_file", "get_file", "stat_file")
+# lab verbs that only read: every other lab.* verb changes the scene and is a lab_action event
+LAB_READS = ("lab.resolve", "lab.contacts_read", "lab.robot_health", "lab.verify_assembly", "lab.camera_view",
+             "lab.events_poll")
 
 
 def code_refusal(code: str) -> str | None:
@@ -50,12 +55,10 @@ def path_refusal(path: str) -> str | None:
     return None
 
 
-def policy(record_dir: Path | None):
-    """The pre-dispatch hook: log, then refuse or pass."""
-    sys.path.insert(0, str(REPO))
-    from runner.jsonl import JsonlLog
-
-    log = JsonlLog(record_dir / "kit_calls.jsonl") if record_dir else None
+def policy():
+    """The pre-dispatch hook: refuse or pass; refusals and scene changes are events."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from session_events import EVENTS
 
     def hook(canonical: str, params: dict[str, Any]) -> str | None:
         refusal = None
@@ -63,15 +66,17 @@ def policy(record_dir: Path | None):
             refusal = code_refusal(str(params.get("code", "")))
         elif canonical in FILE_TOOLS:
             refusal = path_refusal(str(params.get("path", "")))
-        if log is not None:
-            shown = {k: (v if k != "content_b64" else f"<{len(str(v))} b64 chars>") for k, v in params.items()}
-            log.write("kit_call", tool=canonical, params=shown, refused=refusal)
+        shown = {k: (v if k != "content_b64" else f"<{len(str(v))} b64 chars>") for k, v in params.items()}
+        if refusal:
+            EVENTS.emit("kit_call_refused", tool=canonical, reason=refusal, params=shown)
+        elif canonical.startswith("lab.") and canonical not in LAB_READS:
+            EVENTS.emit("lab_action", verb=canonical, params=shown)
         return refusal
 
     return hook
 
 
-def build(board: Any, record_dir: Path | None, host: str, port: int) -> Any:
+def build(board: Any, host: str, port: int) -> Any:
     """kit_mcp.server's FastMCP app, policy and notes installed, set to serve on host:port."""
     kit_path = os.path.expanduser(os.environ.get("KIT_MCP_PATH", "~/omni-kit-mcp"))
     if kit_path not in sys.path:
@@ -83,10 +88,10 @@ def build(board: Any, record_dir: Path | None, host: str, port: int) -> Any:
 
     def with_notes(canonical: str, params: dict[str, Any]) -> str:
         out = original(canonical, params)
-        notes = board.undelivered() if board.enabled else []
+        notes = board.undelivered("kit." + canonical) if board.enabled else []
         return out + ("\n\nwatchdog_notes: " + json.dumps(notes, indent=2) if notes else "")
 
     K._tool_implementation = with_notes          # captured by every tool built at discovery
-    K.register_pre_dispatch_hook(policy(record_dir))
+    K.register_pre_dispatch_hook(policy())
     K.mcp.settings.host, K.mcp.settings.port = host, int(port)
     return K.mcp

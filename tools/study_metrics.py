@@ -9,8 +9,9 @@ From the session's records (runner/run_baseline.sh, executor/platform_mcp):
     agent_config.json     condition, model, task
     transcript.jsonl      the agent's Claude Code stream-json: cost, tokens, turns, duration
     watchdog_lab/         the standing lab WatchDog's transcript (consult condition)
-    kit_calls.jsonl       every kit call (gateway log), refusals
-    consultations.jsonl   every consultation received and request sent (consult condition)
+    mcp_calls_executor.jsonl  every tool call (tools/agent_calls.py; derived from the transcript
+                          when missing)
+    events_executor.jsonl kit refusals, consultations requested and received (consult condition)
     records/<episode>/watchdog/transcript.jsonl   the per-episode WatchDogs (consult condition)
 
 The headline metric is `episodes_to_first_pass`: charged evaluation episodes up to and
@@ -25,6 +26,8 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agent_calls  # noqa: E402
 
 
 def _jsonl(path: Path) -> list[dict[str, Any]]:
@@ -104,13 +107,20 @@ def metrics(record_dir: Path, repo: Path = REPO) -> dict[str, Any]:
         if t.is_file():
             episode_wd = _add_usage(episode_wd, claude_usage(t))
 
-    kit = [c for c in _jsonl(record_dir / "kit_calls.jsonl") if c.get("event") == "kit_call"]
+    calls_path = record_dir / "mcp_calls_executor.jsonl"
+    if not calls_path.is_file() and (record_dir / "transcript.jsonl").is_file():
+        agent_calls.run(record_dir / "transcript.jsonl", calls_path)
+    calls = _jsonl(calls_path)
+    by_server: dict[str, int] = {}
+    for c in calls:
+        by_server[str(c.get("server"))] = by_server.get(str(c.get("server")), 0) + 1
+    kit = [c for c in calls if c.get("server") == "kit"]
     by_tool: dict[str, int] = {}
     for c in kit:
         by_tool[str(c.get("tool"))] = by_tool.get(str(c.get("tool")), 0) + 1
-    consult = _jsonl(record_dir / "consultations.jsonl")
-    received = [c for c in consult if c.get("event") == "consultation"]
-    requested = [c for c in consult if c.get("event") == "consultation_request"]
+    events = _jsonl(record_dir / "events_executor.jsonl")
+    of = lambda t: [e.get("payload") or {} for e in events if e.get("event_type") == t]  # noqa: E731
+    received, requested = of("consultation_received"), of("consultation_requested")
     answered = {c.get("request_id") for c in received if c.get("request_id")}
     completed = [ev for ev in state.get("evaluations", []) if ev.get("completed")]
     sub = state.get("submitted") or {}
@@ -127,7 +137,8 @@ def metrics(record_dir: Path, repo: Path = REPO) -> dict[str, Any]:
                       {ev.get("artifact_sha256") for ev in completed}} if sub else None,
         "agent": agent,
         "watchdog": {"lab": lab_wd, "episodes": episode_wd},
-        "lab": {"kit_calls": len(kit), "kit_refused": sum(1 for c in kit if c.get("refused")), "kit_by_tool": by_tool,
+        "calls": {"total": len(calls), "by_server": by_server, "failed": sum(1 for c in calls if c.get("ok") is False)},
+        "lab": {"kit_calls": len(kit), "kit_refused": len(of("kit_call_refused")), "kit_by_tool": by_tool,
                 "move_robot": sum(1 for x in state.get("lab", []) if x.get("verb") == "move_robot")},
         "consultations": {"received": len(received), "requested": len(requested),
                           "requests_answered": len({r.get("request_id") for r in requested} & answered)},

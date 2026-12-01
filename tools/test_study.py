@@ -21,13 +21,15 @@ def _session(repo: Path, name: str, condition: str, outcomes: list[str]) -> Path
     (d / "transcript.jsonl").write_text(json.dumps({"type": "assistant", "message": {"usage": {"input_tokens": 5}}}) + "\n" +
                                         json.dumps({"type": "result", "total_cost_usd": 1.5, "num_turns": 40, "duration_ms": 3600000,
                                                     "usage": {"input_tokens": 100, "output_tokens": 20}}) + "\n")
-    (d / "kit_calls.jsonl").write_text("\n".join(json.dumps(x) for x in (
-        {"event": "kit_call", "tool": "lab.resolve", "refused": None},
-        {"event": "kit_call", "tool": "run_python", "refused": "Error: refused"})) + "\n")
+    (d / "mcp_calls_executor.jsonl").write_text("\n".join(json.dumps(x) for x in (
+        {"server": "kit", "tool": "lab__resolve", "ok": True}, {"server": "kit", "tool": "run_python", "ok": False},
+        {"server": "claude_code", "tool": "Read", "ok": True})) + "\n")
+    ev = [("kit_call_refused", {"tool": "run_python"})]
     if condition == "consult":
-        (d / "consultations.jsonl").write_text("\n".join(json.dumps(x) for x in (
-            {"event": "consultation_request", "request_id": "r1"}, {"event": "consultation", "request_id": "r1"},
-            {"event": "consultation", "request_id": None})) + "\n")
+        ev += [("consultation_requested", {"request_id": "r1"}), ("consultation_received", {"request_id": "r1"}),
+               ("consultation_received", {"request_id": None})]
+    (d / "events_executor.jsonl").write_text("\n".join(json.dumps({"seq": i + 1, "event_type": t, "payload": p})
+                                                       for i, (t, p) in enumerate(ev)) + "\n")
     return d
 
 
@@ -38,6 +40,7 @@ def test_metrics_count_to_the_first_pass(tmp_path):
     assert m["wall_s_to_first_pass"] == 3600.0 and m["episodes_charged"] == 3
     assert m["agent"]["cost_usd"] == 1.5 and m["agent"]["input_tokens"] == 100 and m["agent"]["source"] == "result"
     assert m["lab"]["kit_calls"] == 2 and m["lab"]["kit_refused"] == 1 and m["lab"]["move_robot"] == 1
+    assert m["calls"] == {"total": 3, "by_server": {"kit": 2, "claude_code": 1}, "failed": 1}
     assert m["consultations"] == {"received": 2, "requested": 1, "requests_answered": 1}
     assert m["submitted"]["evaluated_as_submitted"]
 

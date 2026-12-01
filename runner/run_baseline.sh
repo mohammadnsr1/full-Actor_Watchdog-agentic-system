@@ -13,11 +13,23 @@
 #                                     evaluations/ (written by the platform), report.md
 #       data/           -> /data       the staged task view (tools/stage_task_data.py)
 #       session/        -> /session    mcp.json, prompt.md
-#   records/authoring/<session>/       transcript.jsonl, platform.log, session.json, evals.jsonl,
-#                                      snapshots/, agent_config.json   (never the agent's)
+#   records/authoring/<session>/       (never the agent's)
+#       transcript.jsonl         the executor agent's Claude Code stream-json, whole
+#       mcp_calls_executor.jsonl its tool calls, one line each, written live (tools/agent_calls.py),
+#                                in the format of the WatchDog's mcp_calls_watchdog.jsonl
+#       events_executor.jsonl    evaluations, episodes, lab actions, refusals, consultations,
+#                                the submission (executor/platform_mcp/session_events.py)
+#       session.json  snapshots/  agent_config.json  platform.log  exit.json
+#       watchdog_lab/            consult: the lab WatchDog agent's transcript, mcp_calls_watchdog.jsonl,
+#                                events_watchdog.jsonl
+#
+# Ctrl-C stops the session cleanly (about 15-45 s): the container, then the lab WatchDog agent,
+# then the platform server. Those run in their own process groups so that only the cleanup
+# stops them, in that order.
 #
 # Needs: the cell up (Isaac playing with the command server and the bridge's lab_tools,
-# sim_moveit_bringup), ANTHROPIC_API_KEY, the image (docker build ... -t cell-authoring),
+# sim_moveit_bringup), the executor agent's credentials (below: a subscription token from
+# `claude setup-token`, or ANTHROPIC_API_KEY), the image (docker build ... -t cell-authoring),
 # and docker access. MODEL=..., WALL_S=... override config/cell.yaml baseline.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,7 +37,23 @@ REPO="$(pwd)"
 condition="${1:-baseline}"
 task_id="${2:-fmb_assembly_2}"
 case "$condition" in baseline|consult) ;; *) echo "condition must be baseline or consult" >&2; exit 1 ;; esac
-[ "${SHELL_ONLY:-0}" = 1 ] || : "${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY must be set for the container}"
+# The executor agent's credentials. Subscription (preferred here): a long-lived token from
+# `claude setup-token`, in CLAUDE_CODE_OAUTH_TOKEN or in $CLAUDE_TOKEN_FILE (default
+# ~/.config/cell-authoring/oauth_token, chmod 600, never in the repo). Or an API key in
+# ANTHROPIC_API_KEY. Never the host's own login: refreshing it inside the container could
+# log the host (and the WatchDog agent) out. Only the kind is recorded, never the secret.
+TOKEN_FILE="${CLAUDE_TOKEN_FILE:-$HOME/.config/cell-authoring/oauth_token}"
+if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -f "$TOKEN_FILE" ]; then
+  CLAUDE_CODE_OAUTH_TOKEN="$(tr -d '[:space:]' < "$TOKEN_FILE")"
+fi
+if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then AUTH=subscription; export CLAUDE_CODE_OAUTH_TOKEN; unset ANTHROPIC_API_KEY
+elif [ -n "${ANTHROPIC_API_KEY:-}" ]; then AUTH=api_key
+elif [ "${SHELL_ONLY:-0}" = 1 ]; then AUTH=none
+else
+  echo "no credentials for the executor agent: run 'claude setup-token' (subscription) and put the token in" >&2
+  echo "  $TOKEN_FILE (mkdir -p, chmod 600), or export CLAUDE_CODE_OAUTH_TOKEN=..., or ANTHROPIC_API_KEY=..." >&2
+  exit 1
+fi
 
 cfg() { python3 -c "import yaml,sys; print(yaml.safe_load(open('config/cell.yaml'))['baseline'][sys.argv[1]])" "$1"; }
 IMAGE="$(cfg image)"; PLATFORM_MCP="$(cfg platform_mcp)"; KIT_PORT="$(cfg kit_bridge_port)"
@@ -81,19 +109,43 @@ set -u
 PLATFORM_SESSION_DIR="$root/app" PLATFORM_RECORD_DIR="$records" PLATFORM_CONDITION="$condition" \
 PLATFORM_TASK="$root/data/tasks/$task_id/task.yaml" PLATFORM_BUDGET="$BUDGET" CELL_REPO_ROOT="$REPO" \
 OMNI_KIT_MCP_PORT="$KIT_PORT" KIT_MCP_NAMESPACE=lab KIT_MCP_PATH="$KIT_MCP_PATH" \
-    python executor/platform_mcp/server.py --http "$PLATFORM_MCP" --kit-http "$KIT_GW" > "$records/platform.log" 2>&1 &
+    setsid python executor/platform_mcp/server.py --http "$PLATFORM_MCP" --kit-http "$KIT_GW" > "$records/platform.log" 2>&1 &
 platform_pid=$!
 watchdog_pid=""
-cleanup() {
-  if [ -n "$watchdog_pid" ]; then          # end the standing lab WatchDog: its own episode_end, then wait
-    ros2 topic pub --once /cell/watchdog_notices cell_planner_msgs/msg/WatchdogNotice \
-      "{kind: episode_end, detail: 'authoring_session_end: $session'}" >/dev/null 2>&1 || true
-    for _ in $(seq 60); do kill -0 "$watchdog_pid" 2>/dev/null || break; sleep 1; done
-    kill "$watchdog_pid" 2>/dev/null || true
-  fi
-  kill $platform_pid 2>/dev/null || true
+container=""
+docker_pid=""
+calls_pid=""
+rc=""
+stop_pid() {    # stop_pid PID NAME SECONDS: TERM, wait, then KILL
+  kill -0 "$1" 2>/dev/null || return 0
+  kill "$1" 2>/dev/null || true
+  for _ in $(seq "$3"); do kill -0 "$1" 2>/dev/null || return 0; sleep 1; done
+  echo "  $2 did not stop in $3 s: killed" >&2; kill -9 "$1" 2>/dev/null || true
 }
+cleanup() {
+  trap - EXIT; trap '' INT TERM            # a second Ctrl-C must not cut the cleanup short
+  echo "stopping session $session" >&2
+  if [ -n "$container" ] && docker ps -q --filter "name=^$container\$" | grep -q .; then
+    echo "  the executor agent's container (up to 10 s)" >&2
+    docker stop -t 10 "$container" >/dev/null 2>&1 || true
+  fi
+  if [ -n "$docker_pid" ]; then wait "$docker_pid" 2>/dev/null; rc="${rc:-$?}"; fi
+  if [ -n "$calls_pid" ]; then stop_pid "$calls_pid" "the call-log follower" 5; fi
+  if [ -n "$watchdog_pid" ] && kill -0 "$watchdog_pid" 2>/dev/null; then
+    echo "  the lab WatchDog agent: authoring_session_end, then up to 30 s to finish" >&2
+    timeout 15 ros2 topic pub --once /cell/watchdog_notices cell_planner_msgs/msg/WatchdogNotice \
+      "{kind: episode_end, detail: 'authoring_session_end: $session'}" >/dev/null 2>&1 || true
+    for _ in $(seq 30); do kill -0 "$watchdog_pid" 2>/dev/null || break; sleep 1; done
+    stop_pid "$watchdog_pid" "the lab WatchDog agent" 5
+  fi
+  echo "  the platform server" >&2
+  stop_pid "$platform_pid" "the platform server" 10
+  echo "{\"container_exit\": ${rc:-null}, \"interrupted\": ${interrupted:-false}}" > "$records/exit.json"
+  echo "session $session ended (container exit ${rc:-?}); records in $records" >&2
+}
+interrupted=false
 trap cleanup EXIT
+trap 'interrupted=true; echo "interrupted: stopping the session" >&2; exit 130' INT TERM
 for hp in "$PLATFORM_MCP" "$KIT_GW"; do
   for _ in $(seq 50); do (echo > "/dev/tcp/${hp%:*}/${hp#*:}") 2>/dev/null && break; sleep 0.2; done
 done
@@ -103,7 +155,7 @@ if [ "$condition" = consult ]; then
   mkdir -p "$records/watchdog_lab"
   WD_MODEL="$(python3 -c "import json; print(json.load(open('config/settings/watchdog.settings.json')).get('model',''))")"
   WATCHDOG_SESSION_DIR="$records/watchdog_lab" CELL_WATCHDOG_CONSULT=1 WATCHDOG_LAB_MODE=1 \
-    claude -p 'Call get_rendered_task(part="system_prompt") and then get_rendered_task(part="task"). Load system_prompt as your standing instructions and task as your opening task, then begin your role.' \
+    setsid claude -p 'Call get_rendered_task(part="system_prompt") and then get_rendered_task(part="task"). Load system_prompt as your standing instructions and task as your opening task, then begin your role.' \
       --mcp-config config/mcp/watchdog.lab.mcp.json --strict-mcp-config \
       --settings config/settings/watchdog.settings.json --output-format stream-json --verbose \
       ${WD_MODEL:+--model "$WD_MODEL"} > "$records/watchdog_lab/transcript.jsonl" 2>&1 &
@@ -112,7 +164,7 @@ fi
 
 python3 - "$records/agent_config.json" <<PY
 import json, sys
-json.dump({"session": "$session", "condition": "$condition", "task": "$task_id", "model": "$MODEL", "image": "$IMAGE",
+json.dump({"session": "$session", "condition": "$condition", "task": "$task_id", "model": "$MODEL", "image": "$IMAGE", "auth": "$AUTH",
            "wall_s": $WALL_S, "budget_episodes": $BUDGET, "platform_mcp": "$PLATFORM_MCP", "kit_bridge_port": $KIT_PORT},
           open(sys.argv[1], "w"), indent=2)
 PY
@@ -121,9 +173,13 @@ ro_args=()
 if [ "$RO" = "True" ]; then
   ro_args=(--read-only --tmpfs /tmp --tmpfs /home/agent/.claude-session --tmpfs /home/agent/.cache --tmpfs /home/agent/.local/state)
 fi
-echo "session $session: /app = $root/app; transcript -> $records/transcript.jsonl" >&2
+echo "session $session: /app = $root/app" >&2
+echo "  watch the executor agent: tail -f $records/mcp_calls_executor.jsonl $records/events_executor.jsonl" >&2
 set +e
-docker_args=(--rm --network "$NET" --cap-drop ALL --security-opt no-new-privileges "${ro_args[@]}"
+# --init: a real PID 1 (tini) that passes signals on; claude as PID 1 would ignore Ctrl-C and
+# SIGTERM. A name, so the cleanup can stop the container whatever interrupted the launcher.
+container="authoring-$session"
+docker_args=(--rm --init --name "$container" --network "$NET" --cap-drop ALL --security-opt no-new-privileges "${ro_args[@]}"
     -v "$root/app:/app:rw" -v "$root/app/evaluations:/app/evaluations:ro" -v "$root/data:/data:ro"
     -v "$root/session:/session:ro" -v "$root/cellroot:/opt/cell/repo:ro"
     -v "$REPO/ros2_ws/install/cell_planner_msgs:/opt/cell/cell_planner_msgs:ro"
@@ -131,7 +187,7 @@ docker_args=(--rm --network "$NET" --cap-drop ALL --security-opt no-new-privileg
     -v "$REPO/ros2_ws/install/cell_backend_sim:/opt/cell/cell_backend_sim:ro"
     -v "$REPO/ros2_ws/install/isaac_trajectory_bridge:/opt/cell/isaac_trajectory_bridge:ro"
     -v "$(ls -d "$REPO"/ros2_ws/install/robot_backend/lib/python3*/site-packages/robot_backend/utils):/opt/cell/py/robot_backend/utils:ro"
-    -e ANTHROPIC_API_KEY -e MODEL="$MODEL" -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" -e CELL_TASK_DATA=/data
+    -e ANTHROPIC_API_KEY -e CLAUDE_CODE_OAUTH_TOKEN -e MODEL="$MODEL" -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" -e CELL_TASK_DATA=/data
     -e ROS_HOME=/tmp/ros -e ROS_LOG_DIR=/tmp/ros/log      # the root filesystem is read-only; /tmp is tmpfs
     -e FASTDDS_BUILTIN_TRANSPORTS=UDPv4   # Fast DDS: no shared memory across the container's own /dev/shm
     -e ROS_STATIC_PEERS="$GW")             # discovery by unicast to the host across the Docker bridge
@@ -139,8 +195,14 @@ if [ "${SHELL_ONLY:-0}" = 1 ]; then       # a shell in the container with every 
     docker run -it "${docker_args[@]}" "$IMAGE" shell
     exit 0
 fi
-timeout --signal=INT "$WALL_S" docker run "${docker_args[@]}" "$IMAGE" > "$records/transcript.jsonl"
+# In the background with a wait: bash runs the Ctrl-C trap only once its foreground command
+# returns, and timeout puts docker in a process group of its own, which Ctrl-C never reaches.
+: > "$records/transcript.jsonl"
+timeout --signal=INT --kill-after=30 "$WALL_S" docker run "${docker_args[@]}" "$IMAGE" > "$records/transcript.jsonl" &
+docker_pid=$!
+setsid python3 tools/agent_calls.py "$records/transcript.jsonl" "$records/mcp_calls_executor.jsonl" \
+    --follow --while-pid "$docker_pid" > /dev/null 2>&1 &
+calls_pid=$!
+wait "$docker_pid"
 rc=$?
 set -e
-echo "{\"container_exit\": $rc}" > "$records/exit.json"
-echo "session $session ended (exit $rc)" >&2

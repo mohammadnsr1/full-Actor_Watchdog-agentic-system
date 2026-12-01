@@ -23,11 +23,22 @@ def test_file_policy():
         assert G.path_refusal(bad), bad
 
 
-def test_hook_logs_and_refuses(tmp_path):
-    hook = G.policy(tmp_path)
-    assert hook("run_python", {"code": "import subprocess"})
-    assert hook("lab.resolve", {"ref": "tcp"}) is None
-    assert len((tmp_path / "kit_calls.jsonl").read_text().splitlines()) == 2
+def test_hook_refuses_and_records_events(tmp_path):
+    import json
+
+    from session_events import EVENTS
+
+    EVENTS.open(tmp_path / "events_executor.jsonl")
+    try:
+        hook = G.policy()
+        assert hook("run_python", {"code": "import subprocess"})
+        assert hook("lab.resolve", {"ref": "tcp"}) is None                 # a read: no event
+        assert hook("lab.reset_scene", {"seed": 0}) is None                # a scene change: lab_action
+        ev = [json.loads(x) for x in (tmp_path / "events_executor.jsonl").read_text().splitlines()]
+    finally:
+        EVENTS.path = None
+    assert [e["event_type"] for e in ev] == ["kit_call_refused", "lab_action"]
+    assert ev[1]["payload"] == {"verb": "lab.reset_scene", "params": {"seed": 0}} and ev[0]["seq"] + 1 == ev[1]["seq"]
 
 
 def test_bridge_results_carry_notes_once(tmp_path, monkeypatch):
@@ -42,7 +53,7 @@ def test_bridge_results_carry_notes_once(tmp_path, monkeypatch):
 
     board = Board()
     board.enabled = True
-    G.build(board, tmp_path, "127.0.0.1", 59099)
+    G.build(board, "127.0.0.1", 59099)
     import kit_mcp.server as K
 
     class FakeClient:
