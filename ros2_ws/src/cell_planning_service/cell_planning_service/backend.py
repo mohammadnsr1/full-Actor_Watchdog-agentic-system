@@ -131,5 +131,10 @@ class PlanningBackend(ABC):
     @abstractmethod
     def sync_collision_objects(self, object_ids: list[str]) -> WorldResult: ...
 
+    def reset_world(self) -> WorldResult:
+        """Back to the cell's baseline planning world: nothing attached, no collision objects but
+        the bringup's own (planner.keep_world_objects). scene_reset.py; called per episode."""
+        raise PlanningFailure(failure_codes.BACKEND_ERROR, f"{self.name} backend has no reset_world")
+
     def shutdown(self) -> None:  # optional
         return None

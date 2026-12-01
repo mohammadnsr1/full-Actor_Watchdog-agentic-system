@@ -14,19 +14,19 @@ Commands
                                 the gripper, zero part velocities (parts stay where they
                                 are unless a layout was loaded)
     verify_reset(tolerances)    compare parts with the last loaded layout
-    reload_stage                reopen the stage file from disk
+    reload_stage                reopen the stage file from disk; sim time restarts at 0, so the
+                                bringup (MoveIt or cuRobo) must be restarted after it
     contacts_enable(enable)     contact reports on the finger pads (one subscription,
                                 folded per pad/body pair into found/lost events with
                                 the contact point against the pad surface frame,
                                 see contacts.py); contacts_poll(since) returns them
                                 and the active pairs for the ROS-side relay
     capture_layout(name)        write the current part poses as a layout file (helper)
-    placement_frames(publish?)  the seat frames (/World/<fixture>/<part>_placement, from
-                                config/placements/) on or off the stage's TF publisher;
-                                without `publish`, only reports. The stage file keeps them
-                                (plan-given episodes read them on camera1); plan-free and
-                                executor-baseline runs switch them off (runner, launcher).
-                                Edited in the session layer: never saved into the USD.
+    placement_frames(publish?)  the seat frames' own TF publisher (/Graph/Objects_TF/
+                                PublisherTF_seats) on or off; without `publish`, only reports.
+                                The stage keeps them (plan-given episodes read them on camera1);
+                                plan-free and executor-baseline runs switch them off (runner,
+                                launcher). Runtime node state only: never saved into the USD.
 
 Config: config/platforms/sim.yaml `scene` (port, prim paths, home joints,
 gripper open position, contact pads, intruder root) read at start. The
@@ -57,6 +57,7 @@ from isaac.cell_command_server import layouts as L
 from isaac.common import kit_api as K
 
 TF_PUBLISHER_NODE = "/Graph/Objects_TF/PublisherTF"
+SEATS_TF_NODE = TF_PUBLISHER_NODE + "_seats"     # the seat frames alone (placement_frames)
 
 
 def wall_time_iso() -> str:
@@ -393,7 +394,11 @@ class CellCommandServer:
         ok = K.reopen_stage()
         if ok and bool(self.scene.get("play_after_reload", True)):
             K.play()
-        return {"ok": ok, "stage": path, "playing": K.is_playing()}
+        # A reload restarts sim time at 0: every ROS node on sim time (the bringup: trajectory
+        # bridge, RG2 controller, MoveIt or cuRobo planning) sees the clock jump back and must be
+        # restarted. Episode resets (load_layout, reset) keep sim time and need nothing.
+        return {"ok": ok, "stage": path, "playing": K.is_playing(),
+                "next": "restart sim_moveit_bringup now: the reload restarted sim time at 0"}
 
     def _cmd_contacts_enable(self, p: dict[str, Any]) -> dict[str, Any]:
         enable = bool(p.get("enable", True))
@@ -466,41 +471,21 @@ class CellCommandServer:
             return {"ok": False, "error": f"timeline action {action!r}: use play or stop"}
         return {"ok": True, "playing": K.is_playing()}
 
-    def _placement_prims(self) -> list[str]:
-        """Every seat frame named in config/placements/*.yaml that exists on the stage."""
-        out = []
-        for f in sorted((repo_root() / "config" / "placements").glob("*.yaml")):
-            doc = yaml.safe_load(f.read_text()) or {}
-            fixture = str(doc.get("fixture", "") or "")
-            for name in (doc.get("placements") or {}):
-                path = f"/World/{fixture}/{name}"
-                if fixture and K.prim_exists(path) and path not in out:
-                    out.append(path)
-        return out
-
     def _cmd_placement_frames(self, p: dict[str, Any]) -> dict[str, Any]:
-        from pxr import Sdf, Usd
+        """The seat frames' own TF publisher (SEATS_TF_NODE, tools/build_fmb1_stage.py) on or off.
+        Runtime state of the OmniGraph node only (set_disabled): nothing in USD changes, so a save
+        can never drop the frames from the file; a stage reload brings the node back enabled."""
+        import omni.graph.core as og
 
-        frames = self._placement_prims()
-        stage = K.stage()
-        node = stage.GetPrimAtPath(TF_PUBLISHER_NODE)
-        if not node.IsValid():
-            return {"ok": False, "error": f"{TF_PUBLISHER_NODE} not on the stage"}
-        rel = node.GetRelationship("inputs:targetPrims")
+        node = og.get_node_by_path(SEATS_TF_NODE)
+        if node is None or not node.is_valid():
+            return {"ok": False, "error": f"{SEATS_TF_NODE} is not on the stage (tools/build_fmb1_stage.py --cell-physics)"}
         if "publish" in p:
-            session = stage.GetSessionLayer()
-            with Usd.EditContext(stage, session):
-                spec = session.GetPrimAtPath(TF_PUBLISHER_NODE)
-                rel_spec = spec.relationships.get("inputs:targetPrims") if spec else None
-                if rel_spec is not None:                 # drop our earlier opinion: back to the file's list
-                    spec.RemoveProperty(rel_spec)
-                if not bool(p["publish"]):
-                    keep = [t for t in rel.GetTargets() if str(t) not in frames]
-                    rel.SetTargets([Sdf.Path(str(t)) for t in keep])
-        targets = [str(t) for t in rel.GetTargets()]
-        published = [f for f in frames if f in targets]
-        return {"ok": True, "publishing": bool(published), "published": published,
-                "hidden": [f for f in frames if f not in targets]}
+            node.set_disabled(not bool(p["publish"]))
+        frames = K.relationship_targets(SEATS_TF_NODE, "inputs:targetPrims")
+        publishing = not node.is_disabled()
+        return {"ok": True, "publishing": publishing, "published": frames if publishing else [],
+                "hidden": [] if publishing else frames}
 
     def _cmd_save_stage(self, _p: dict[str, Any]) -> dict[str, Any]:
         # Saving while playing would write simulated poses and joint states into

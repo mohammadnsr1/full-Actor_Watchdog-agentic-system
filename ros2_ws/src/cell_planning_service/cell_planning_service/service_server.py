@@ -10,6 +10,8 @@ config/cell.yaml planner.service_namespace (default /cell/planning).
 
 from __future__ import annotations
 
+from std_srvs.srv import Trigger  # noqa: E402
+
 import logging
 import time
 from datetime import datetime, timezone
@@ -46,6 +48,7 @@ SERVICE_NAMES = (
     "add_collision_object",
     "remove_collision_object",
     "sync_collision_objects",
+    "reset_world",
 )
 
 
@@ -87,6 +90,7 @@ class PlanningServiceServer:
             ("add_collision_object", AddCollisionObject, self._on_add_collision_object),
             ("remove_collision_object", RemoveCollisionObject, self._on_remove_collision_object),
             ("sync_collision_objects", SyncCollisionObjects, self._on_sync_collision_objects),
+            ("reset_world", Trigger, self._on_reset_world),
         ]
         for name, srv_type, handler in table:
             self._services.append(
@@ -218,6 +222,19 @@ class PlanningServiceServer:
             response.message = result.message
             code = failure_codes.NONE if result.ok else failure_codes.WORLD_ERROR
             response.report = make_report(self.backend.name, started, code, "" if result.ok else result.message)
+        return response
+
+    def _on_reset_world(self, _request: Any, response: Any) -> Any:
+        """std_srvs/Trigger: the planning world back to the cell's baseline (scene_reset.py).
+        message carries what was detached, removed and kept, as JSON."""
+        try:
+            result = self.backend.reset_world()
+            response.success, response.message = bool(result.ok), str(result.message)
+        except PlanningFailure as exc:
+            response.success, response.message = False, f"{exc.code}: {exc.reason}" if hasattr(exc, "code") else str(exc)
+        except Exception as exc:  # noqa: BLE001
+            response.success, response.message = False, f"{type(exc).__name__}: {exc}"
+        self.log.info("reset_world: %s %s", response.success, response.message[:300])
         return response
 
     def _on_sync_collision_objects(self, request: Any, response: Any) -> Any:

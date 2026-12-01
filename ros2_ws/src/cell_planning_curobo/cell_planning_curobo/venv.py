@@ -32,7 +32,10 @@ def ensure_curobo_environment(configured_python: str) -> None:
     python = Path(os.path.expanduser(target))
     if not python.is_file():
         raise RuntimeError(f"cuRobo interpreter not found: {python}")
-    if Path(sys.executable).resolve() == python.resolve():
+    # A venv's python is a symlink to the system interpreter, so resolving both paths always
+    # matched and the node never re-exec'd: compare the running interpreter's prefix (the venv
+    # directory inside a venv) with the target's venv instead.
+    if Path(sys.prefix).resolve() == python.parent.parent.resolve():
         os.environ[_MARK] = "1"
         _append_system_site_packages()
         return

@@ -10,21 +10,24 @@ rclpy and the message packages stay importable.
 cuRobo `v0.7.8` is pinned (tag, not branch). It needs a CUDA toolkit that
 matches the PyTorch build, and `ninja` for the extension build.
 
+As built on this machine 2026-11-30 (Ubuntu 24.04, RTX A4500, driver 580, CUDA toolkit
+12.8 from NVIDIA's apt repo: `sudo apt install cuda-toolkit-12-8`):
+
 ```bash
+export CUDA_HOME=/usr/local/cuda-12.8 PATH=/usr/local/cuda-12.8/bin:$PATH TORCH_CUDA_ARCH_LIST=8.6 MAX_JOBS=8
 python3 -m venv ~/.venvs/curobo            # system Python 3.12 (same as ROS Jazzy)
 . ~/.venvs/curobo/bin/activate
-pip install --upgrade pip wheel ninja
-# PyTorch with CUDA. Pick the index that matches your driver; check with nvidia-smi.
-# TODO(mohammad): choose the torch/CUDA pair, e.g.
-#   pip install torch --index-url https://download.pytorch.org/whl/cu121
-pip install torch
-# cuRobo from source at the pinned tag (the wheel builds CUDA kernels; takes minutes).
+pip install --upgrade pip wheel ninja setuptools
+pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cu128
 git clone --branch v0.7.8 --depth 1 https://github.com/NVlabs/curobo.git ~/src/curobo
-pip install -e ~/src/curobo --no-build-isolation
-# Also needed by this backend:
 pip install pyyaml numpy
+pip install -e ~/src/curobo --no-build-isolation     # builds the CUDA kernels (minutes)
+pip install warp-lang==1.11.1    # cuRobo 0.7.8 uses warp.torch, removed in later warp releases
 deactivate
 ```
+
+Offline check (no ROS, no cell): `~/.venvs/curobo/bin/python ros2_ws/src/cell_planning_curobo/tools/offline_check.py`
+builds the robot model and plans home -> pre-grasp -> home around a box.
 
 Check:
 

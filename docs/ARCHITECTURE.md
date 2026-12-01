@@ -59,7 +59,8 @@ Everything between them and the robot is ROS 2, and every ROS name comes from
                              ▼                                                       ▼
  ┌─ CELL NODES (ROS 2, sim_moveit_bringup) ──────────────────────────────────────────────────────────────────────┐
  │ isaac_trajectory_bridge   FollowJointTrajectory server + rg2_controller (open, close, guarded_move)           │
- │ cell_planning_service     /cell/planning/*: MoveIt (move_group) now, cuRobo (cell_planning_curobo) later      │
+ │ cell_planning_service     /cell/planning/*: MoveIt (move_group) or cuRobo (cell_planning_curobo), plus     │
+ │                           reset_world; the whole bringup runs under runner/supervisor/bringup_supervisor.py │
  │ scene_tf_sync_node        /sync_scene_objects: registry geometry into the planning scene                      │
  │ cell_orchestrator         start permission: the runner's request_go waits for signal_ready                    │
  │ cell_physical_events      lifted / released / contact / stationary, from the cell's own signals               │
@@ -106,6 +107,13 @@ Arrows show who calls or starts whom (▲▼ both ways where data flows back). R
    files and calls `evaluate_planner`. The WatchDog agent calls its monitoring
    and judging tools.
 
+**Unattended runs (24/7).** Two kinds of reset, two mechanisms. Episode and lab resets keep
+sim time; the runner resets the planning world (`reset_world`) and probes a plan before every
+episode. A stage reload or an Isaac restart sets sim time back to 0, which every sim-time node
+in the bringup gets wrong: `runner/supervisor/bringup_supervisor.py` runs the bringup and
+restarts it on a backward jump of `/clock`, on its exit, or when the planning service has been
+gone for a minute (`records/supervisor/bringup.jsonl`).
+
 ## 2. One episode
 
 ```text
@@ -119,6 +127,8 @@ Arrows show who calls or starts whom (▲▼ both ways where data flows back). R
  episode runner   → Isaac command srv      report_poses  -> 'before' snapshot
  episode runner   → Isaac command srv      placement_frames(publish = plan-given task); plan-free and
                                            executor-baseline tasks: leak check (no seat frame on camera1)
+ episode runner   → planning service       reset_world (nothing attached, only the bringup's own objects),
+                                           then one probe plan home (planner_check.py; up to 90 s)
  episode runner   → recorder               start bag + frames
  episode runner   → orchestrator           declare episode_id + guard_mode (resets the previous episode)
  episode runner   → WatchDog               start claude -p (plan_blind), session dir records/<id>/watchdog
@@ -204,14 +214,15 @@ See `docs/INDEPENDENCE.md` for each channel and where it is cut.
    ├─► assets/usd/fmb1/<part>.usda              payload of /World/<part>; fmb1's frame as child fmb1_occurrence_NN
    ├─► assets/usd/assembly_room.usd             CELL_PHYSICS (base1 kinematic, depenetration 0.5 m/s, CCD),
    │                                            table material 0.8/0.6 on the tabletop collider,
+   │                                            base1 at its layout pose (on the table),
    │                                            /World/base1/<part>_placement = fmb1's seat
    └─► config/placements/fmb_assembly_2.yaml    the same seats relative to base1 + each part's symmetries
                                     │
         ┌───────────────────────────┴──────────────────────────────┐
         ▼ executor (camera1 / TF)                                  ▼ WatchDog side (camera2, derived from base1's pose)
-   placement frames as published by Isaac,             WatchDog inspect_acceptance, cell_physical_events,
-   plan-given runs only (placement_frames; the
-   session layer, never saved)
+   placement frames as published by Isaac (their       WatchDog inspect_acceptance, cell_physical_events,
+   own TF node PublisherTF_seats), plan-given runs
+   only (placement_frames: set_disabled, runtime)
                                                        runner checker
 ```
 

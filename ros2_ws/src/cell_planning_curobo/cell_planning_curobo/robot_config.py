@@ -77,14 +77,86 @@ def merge_spheres(robot_cfg: dict[str, Any], extra: dict[str, list[dict[str, Any
 
 def load_robot_config(urdf_path: Path, xrdf_path: Path, rg2_spheres_path: Path, base_link: str, ee_link: str) -> dict[str, Any]:
     """Convert the XRDF with cuRobo and merge the RG2 spheres. Imports cuRobo lazily."""
+    from curobo.types.file_path import ContentPath  # type: ignore
     from curobo.util.xrdf_utils import convert_xrdf_to_curobo  # type: ignore
 
     for p in (urdf_path, xrdf_path, rg2_spheres_path):
         if not p.is_file():
             raise FileNotFoundError(p)
-    robot_cfg = convert_xrdf_to_curobo(str(urdf_path), str(xrdf_path), None)
+    # cuRobo v0.7.8: convert_xrdf_to_curobo(content_path, input_xrdf_dict=None); joints outside the
+    # XRDF cspace (the RG2's) are locked at their default, so the gripper links ride on the arm.
+    # The XRDF as Isaac's Robot Description Editor wrote it lacks `tool_frames` and writes one
+    # default joint position as a string ('1e-04'): both fixed here, in memory, not in the file.
+    xrdf = yaml.safe_load(xrdf_path.read_text(encoding="utf-8")) or {}
+    xrdf.setdefault("tool_frames", [ee_link])
+    xrdf["default_joint_positions"] = {k: float(v) for k, v in (xrdf.get("default_joint_positions") or {}).items()}
+    robot_cfg = convert_xrdf_to_curobo(ContentPath(robot_urdf_absolute_path=str(urdf_path),
+                                                   robot_xrdf_absolute_path=str(xrdf_path)), xrdf)
     kin = robot_cfg["robot_cfg"]["kinematics"] if "robot_cfg" in robot_cfg else robot_cfg["kinematics"]
     kin["base_link"] = base_link
     kin["ee_link"] = ee_link
     kin["load_meshes"] = False
-    return merge_spheres(robot_cfg, load_rg2_spheres(rg2_spheres_path))
+    merge_spheres(robot_cfg, load_rg2_spheres(rg2_spheres_path))
+    add_ur_self_collision_ignores(kin)
+    ignore_gripper_self_collision(kin)
+    drop_fixed_mount(kin)
+    return robot_cfg
+
+
+# cuRobo's own UR5e config (curobo/content/configs/robot/ur5e.yml, v0.7.8) ignores these near
+# neighbours inside the arm and wrist; the XRDF Isaac exported ignores only adjacent links, and
+# with its spheres forearm|wrist_2 and wrist_1|wrist_3 overlap by ~4 mm at every pose, so every
+# IK solution read as a self-collision.
+UR_SELF_COLLISION_IGNORE = {
+    "upper_arm_link": ["forearm_link", "shoulder_link"],
+    "forearm_link": ["wrist_1_link", "wrist_2_link", "wrist_3_link"],
+    "wrist_1_link": ["wrist_2_link", "wrist_3_link", "tcp"],
+    "wrist_2_link": ["wrist_3_link", "tcp"],
+    "wrist_3_link": ["tcp"],
+}
+
+
+def add_ur_self_collision_ignores(kin: dict[str, Any]) -> dict[str, Any]:
+    ignore = kin.setdefault("self_collision_ignore", {})
+    for link, others in UR_SELF_COLLISION_IGNORE.items():
+        ignore[link] = sorted(set(ignore.get(link, [])) | set(others))
+    return kin
+
+
+# The robot's fixed mount: the XRDF's base_link spheres (r 79 mm at z 50 mm) reach 30 mm below
+# the base, into the table the robot is bolted to, so every start state read as a world
+# collision. A link that never moves cannot collide with anything it does not already touch:
+# it is left out of collision checking (MoveIt does the same through its allowed-collision matrix).
+FIXED_MOUNT_LINKS = ("base_link",)
+
+
+def drop_fixed_mount(kin: dict[str, Any]) -> dict[str, Any]:
+    kin["collision_link_names"] = [n for n in kin.get("collision_link_names", []) if n not in FIXED_MOUNT_LINKS]
+    for link in FIXED_MOUNT_LINKS:
+        (kin.get("collision_spheres") or {}).pop(link, None)
+        (kin.get("self_collision_ignore") or {}).pop(link, None)
+        (kin.get("self_collision_buffer") or {}).pop(link, None)
+    for others in (kin.get("self_collision_ignore") or {}).values():
+        for link in FIXED_MOUNT_LINKS:
+            if link in others:
+                others.remove(link)
+    return kin
+
+
+# Links the RG2 is bolted to: its spheres overlap theirs by construction.
+RG2_MOUNT_LINKS = ("wrist_3_link", "wrist_2_link", "wrist_1_link", "tcp", "tool0", "flange")
+
+
+def ignore_gripper_self_collision(kin: dict[str, Any]) -> dict[str, Any]:
+    """Self-collision ignores for the RG2: each of its links against the others and against the
+    wrist links it is mounted on (they overlap by construction). The gripper against the rest
+    of the arm, and against the world, stays checked."""
+    ignore = kin.setdefault("self_collision_ignore", {})
+    mounts = [m for m in RG2_MOUNT_LINKS if m in kin.get("collision_link_names", []) or m in ignore]
+    for link in RG2_LINKS:
+        others = [o for o in RG2_LINKS if o != link] + mounts
+        ignore[link] = sorted(set(ignore.get(link, [])) | set(others))
+    buffer = kin.setdefault("self_collision_buffer", {})
+    for link in RG2_LINKS:
+        buffer.setdefault(link, 0.0)
+    return kin

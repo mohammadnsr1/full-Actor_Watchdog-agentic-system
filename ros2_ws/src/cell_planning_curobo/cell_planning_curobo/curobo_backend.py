@@ -65,7 +65,7 @@ from cell_planning_curobo.robot_config import load_robot_config
 from cell_planning_curobo.world import World
 
 # Service names come from the node as defaults["services"] (platform config).
-_SERVICE_KEYS = ("sync_scene_objects", "get_planning_scene")
+_SERVICE_KEYS = ("sync_scene_objects", "get_planning_scene", "apply_planning_scene")
 
 
 class CuRoboBackend(PlanningBackend):
@@ -105,7 +105,17 @@ class CuRoboBackend(PlanningBackend):
         self._svc = {k: str(services[k]) for k in _SERVICE_KEYS}
         self._sync = node.create_client(SyncSceneObjects, self._svc["sync_scene_objects"], **kw)
         self._get_scene = node.create_client(GetPlanningScene, self._svc["get_planning_scene"], **kw)
+        from moveit_msgs.srv import ApplyPlanningScene
+
+        self._apply = node.create_client(ApplyPlanningScene, self._svc["apply_planning_scene"], **kw)
         node.create_subscription(JointState, joint_state_topic, self._on_joint_state, 10, **kw)
+        # Targets and scene objects arrive in their own frames (the planner templates send `world`,
+        # MoveIt's scene is in `world`); cuRobo plans in planning_frame (base_link), which on the
+        # sim cell sits at (0.227, -0.647, 0.086) m in world: everything is moved into it via TF.
+        from tf2_ros import Buffer, TransformListener  # type: ignore
+
+        self._tf_buffer = Buffer()
+        self._tf_listener = TransformListener(self._tf_buffer, node)
         self._init_curobo()
 
     # -- setup -------------------------------------------------------------
@@ -140,15 +150,20 @@ class CuRoboBackend(PlanningBackend):
         )
         self._robot_cfg = robot_cfg
         overrides = dict(self.defaults.get("motion_gen_overrides", {}) or {})
+        # Room for the obstacles the scene sync adds later: the world is empty at start, and
+        # cuRobo's primitive checker refuses an empty world ("no obstacles") and cannot grow
+        # past what it reserved, so reserve up front (motion_gen_overrides.collision_cache).
+        cache = dict(overrides.pop("collision_cache", None) or {"obb": 64, "mesh": 16})
         world_cfg = self.world.to_curobo_world_config()
         self._motion_gen = MotionGen(
             MotionGenConfig.load_from_robot_config(
-                robot_cfg, world_cfg, tensor_args=self._tensor_args, **overrides
+                robot_cfg, world_cfg, tensor_args=self._tensor_args, collision_cache=cache, **overrides
             )
         )
         self._motion_gen.warmup()
         self._ik = IKSolver(
-            IKSolverConfig.load_from_robot_config(robot_cfg, world_cfg, tensor_args=self._tensor_args)
+            IKSolverConfig.load_from_robot_config(robot_cfg, world_cfg, tensor_args=self._tensor_args,
+                                                  collision_cache=cache)
         )
         self._robot_world = RobotWorld(
             RobotWorldConfig.load_from_config(robot_cfg, world_cfg, tensor_args=self._tensor_args)
@@ -211,16 +226,54 @@ class CuRoboBackend(PlanningBackend):
             self._tensor_args.to_device([positions]), joint_names=list(self._joint_names)
         )
 
+    def _transform_to_planning(self, frame: str) -> Any:
+        """The TF transform taking `frame` coordinates into planning_frame (None if the same)."""
+        if not frame or frame == self.planning_frame:
+            return None
+        from rclpy.duration import Duration
+        from rclpy.time import Time
+
+        try:
+            return self._tf_buffer.lookup_transform(self.planning_frame, frame, Time(), timeout=Duration(seconds=1.0))
+        except Exception as exc:  # noqa: BLE001
+            raise PlanningFailure(
+                failure_codes.INVALID_REQUEST, f"no TF from {frame!r} to the planning frame {self.planning_frame!r}: {exc}"
+            ) from exc
+
+    def _in_planning_frame(self, ps: PoseStamped) -> Any:
+        tr = self._transform_to_planning(ps.header.frame_id)
+        if tr is None:
+            return ps.pose
+        from tf2_geometry_msgs import do_transform_pose  # type: ignore
+
+        return do_transform_pose(ps.pose, tr)
+
+    def _object_in_planning_frame(self, obj: CollisionObject) -> CollisionObject:
+        """The object with its pose (the frame its primitives and meshes are posed in) moved into
+        planning_frame; an object with no pose had its primitives posed in the header frame."""
+        tr = self._transform_to_planning(obj.header.frame_id)
+        if tr is None:
+            return obj
+        import copy
+
+        from geometry_msgs.msg import Pose
+        from tf2_geometry_msgs import do_transform_pose  # type: ignore
+
+        moved = copy.deepcopy(obj)
+        base = obj.pose if any(abs(v) > 0.0 for v in (obj.pose.position.x, obj.pose.position.y, obj.pose.position.z,
+                                                        obj.pose.orientation.x, obj.pose.orientation.y,
+                                                        obj.pose.orientation.z)) else Pose()
+        if base is not obj.pose:
+            base.orientation.w = 1.0
+        moved.pose = do_transform_pose(base, tr)
+        moved.header.frame_id = self.planning_frame
+        return moved
+
     def _pose(self, ps: PoseStamped) -> Any:
         from curobo.types.math import Pose as CuPose  # type: ignore
 
-        if ps.header.frame_id and ps.header.frame_id != self.planning_frame:
-            raise PlanningFailure(
-                failure_codes.INVALID_REQUEST,
-                f"target frame {ps.header.frame_id!r} differs from planning frame {self.planning_frame!r}; "
-                "the cuRobo backend does no TF",
-            )
-        p, q = ps.pose.position, ps.pose.orientation
+        pose = self._in_planning_frame(ps)
+        p, q = pose.position, pose.orientation
         return CuPose.from_list([p.x, p.y, p.z, q.w, q.x, q.y, q.z], tensor_args=self._tensor_args)
 
     def _to_trajectory(self, positions: list[list[float]], times: list[float], velocities: list[list[float]] | None) -> JointTrajectory:
@@ -391,7 +444,7 @@ class CuRoboBackend(PlanningBackend):
 
     def add_collision_object(self, obj: CollisionObject) -> WorldResult:
         try:
-            ids = self.world.add(obj)
+            ids = self.world.add(self._object_in_planning_frame(obj))
         except ValueError as exc:
             raise PlanningFailure(failure_codes.INVALID_REQUEST, str(exc)) from exc
         return WorldResult(ok=True, message=f"added {ids}")
@@ -399,6 +452,32 @@ class CuRoboBackend(PlanningBackend):
     def remove_collision_object(self, object_id: str) -> WorldResult:
         n = self.world.remove(object_id)
         return WorldResult(ok=n > 0, message=f"removed {n} record(s)")
+
+    def reset_world(self) -> WorldResult:
+        """MoveIt's scene back to the baseline (scene_reset.py), then this backend's world rebuilt
+        from what is left there: the bringup's own objects (workspace_floor), which it otherwise
+        never mirrored. A kept object cuRobo cannot represent is reported, not fatal."""
+        import json
+
+        from cell_planning_service.scene_reset import DEFAULT_KEEP, reset_moveit_scene
+
+        keep = tuple(self.defaults.get("keep_world_objects") or DEFAULT_KEEP)
+        try:
+            r = reset_moveit_scene(self._call, self._get_scene, self._svc["get_planning_scene"],
+                                   self._apply, self._svc["apply_planning_scene"], keep)
+        except RuntimeError as exc:
+            raise PlanningFailure(failure_codes.WORLD_ERROR, str(exc)) from exc
+        cleared = self.world.clear()
+        mirrored, skipped = [], []
+        for obj in r["kept_objects"]:
+            try:
+                mirrored += self.world.add(self._object_in_planning_frame(obj))
+            except (ValueError, PlanningFailure) as exc:
+                skipped.append(f"{obj.id}: {exc}")
+        ok = not r["still_attached"] and all(k in keep for k in r["kept"])
+        return WorldResult(ok=ok, message=json.dumps({**{k: r[k] for k in ("detached", "removed", "kept", "still_attached")},
+                                                      "curobo_cleared": cleared, "curobo_world": mirrored,
+                                                      "curobo_skipped": skipped}))
 
     def sync_collision_objects(self, object_ids: list[str]) -> WorldResult:
         """Delegate to the registry owner, then mirror MoveIt's world here.
@@ -416,7 +495,7 @@ class CuRoboBackend(PlanningBackend):
             by_id = {o.id: o for o in scene.world.collision_objects}
             for oid in synced:
                 if oid in by_id:
-                    self.world.add(by_id[oid])
+                    self.world.add(self._object_in_planning_frame(by_id[oid]))
         return WorldResult(
             ok=bool(res.success), message=str(res.message), synced=synced,
             failed=list(res.failed_object_ids), skipped=list(res.skipped_object_ids),

@@ -98,3 +98,23 @@ def test_rg2_spheres_filled_ok(tmp_path: Path):
     merged = merge_spheres(cfg, spheres)
     kin = merged["robot_cfg"]["kinematics"]
     assert RG2_LINKS[0] in kin["collision_spheres"] and RG2_LINKS[0] in kin["collision_link_names"]
+
+
+def test_self_collision_ignores_and_fixed_mount():
+    from cell_planning_curobo.robot_config import (FIXED_MOUNT_LINKS, add_ur_self_collision_ignores,
+                                                   drop_fixed_mount, ignore_gripper_self_collision)
+
+    kin = {"collision_link_names": ["base_link", "forearm_link", "wrist_1_link", "wrist_3_link", "tcp", *RG2_LINKS],
+           "collision_spheres": {"base_link": [{"center": [0, 0, 0.05], "radius": 0.079}]},
+           "self_collision_ignore": {"base_link": ["shoulder_link"], "shoulder_link": ["base_link"]}}
+    add_ur_self_collision_ignores(kin)
+    ignore_gripper_self_collision(kin)
+    drop_fixed_mount(kin)
+    ign = kin["self_collision_ignore"]
+    assert "wrist_3_link" in ign["wrist_1_link"] and "wrist_2_link" in ign["forearm_link"]
+    finger = RG2_LINKS[-1]
+    assert set(RG2_LINKS) - {finger} <= set(ign[finger]) and "wrist_3_link" in ign[finger]
+    assert "forearm_link" not in ign[finger]                       # the gripper against the arm stays checked
+    assert all(m not in kin["collision_link_names"] for m in FIXED_MOUNT_LINKS)
+    assert "base_link" not in kin["collision_spheres"] and "base_link" not in ign
+    assert all("base_link" not in v for v in ign.values())

@@ -43,10 +43,10 @@ layouts:
   - {occurrence: 'occurrence:00', pose_from_fixed_layout: 'nominal/occurrence:00'}
   free: ['occurrence:01', 'occurrence:04', 'occurrence:02', 'occurrence:03']
   jitter:
-    occurrence:01: {xy_m: 0.0, yaw_deg: 0.0}
-    occurrence:04: {xy_m: 0.0, yaw_deg: 0.0}
-    occurrence:02: {xy_m: 0.0, yaw_deg: 0.0}
-    occurrence:03: {xy_m: 0.0, yaw_deg: 0.0}
+    occurrence:01: {xy_m: 0.01, yaw_deg: 10.0}
+    occurrence:04: {xy_m: 0.01, yaw_deg: 10.0}
+    occurrence:02: {xy_m: 0.01, yaw_deg: 10.0}
+    occurrence:03: {xy_m: 0.01, yaw_deg: 10.0}
   seed_note: seed 0 is the fixed layout; another seed draws each free part's x, y and yaw uniformly within its jitter
     (isaac/cell_command_server/layouts.py)
 physics: {physics_hz: null, note: see the environment declaration}

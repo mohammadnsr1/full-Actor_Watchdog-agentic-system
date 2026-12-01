@@ -138,8 +138,9 @@ robot, RG2 and controllers, so none of their robot, environment or asset files):
     check holds them there. With the real colliders every part touches base1 at
     its frame and none overlaps another. Sideways moves: `inverted_u_yellow` 1.0 mm
     (to the slot centre), `line_green` 0.5 mm, the U pair 0.1-0.2 mm. The
-    `place_u_brown` / `place_u_orange` steps keep their -0.5 mm `x` target offsets
-    (task file, tuned on the old frames).
+    `place_u_brown` / `place_u_orange` steps kept their -0.5 mm `x` target offsets
+    (tuned on the old frames) until 2026-11-30, when Mohammad had them removed: they now
+    aim at the exact seat.
   - The labmate's resolver composes part-graph features (STEP frame) with
     occurrence placements (centroid frame), which reads as 16.7 mm off for Body1
     features. Closed 2026-11-30: the resolver is not staged for the executor agent,

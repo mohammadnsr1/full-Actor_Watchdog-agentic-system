@@ -51,7 +51,9 @@ def main(args: list[str] | None = None) -> int:
     from cell_platform_interfaces.platform_config import load_platform_config
 
     platform = load_platform_config(repo_root=root)
-    curobo_cfg["services"] = {k: platform.service(k) for k in ("sync_scene_objects", "get_planning_scene")}
+    curobo_cfg["services"] = {k: platform.service(k) for k in ("sync_scene_objects", "get_planning_scene",
+                                                                "apply_planning_scene")}
+    curobo_cfg["keep_world_objects"] = list(planner.get("keep_world_objects") or [])
     if not curobo_cfg.get("base_link"):
         curobo_cfg["base_link"] = platform.frame("base")
     if not curobo_cfg.get("ee_link"):

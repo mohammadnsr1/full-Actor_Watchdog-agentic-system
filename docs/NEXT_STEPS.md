@@ -68,7 +68,7 @@ and `study_summary.py` counts a session that never called the platform as unprov
   set exactly on its seat settles 1.7 mm off.
 - **Seat frames on camera1 only for plan-given runs** (Mohammad: they stay in the stage for
   the plan-given option). The command server's `placement_frames(publish)` takes them off
-  Isaac's TF publisher in the session layer (never saved into the USD); the runner sets them
+  Isaac's TF (first in the session layer; replaced the same night by their own TF node, below); the runner sets them
   per episode (on for a task with steps, off otherwise, and the leak check now covers executor
   baseline tasks too); `run_baseline.sh` switches them off at session start; the ground-truth
   publisher drops a frame whose TF is older than 1 s sim.
@@ -81,24 +81,70 @@ and `study_summary.py` counts a session that never called the platform as unprov
 - **cuRobo**: RG2 collision spheres fitted (`tools/fit_rg2_spheres.py`, 122 spheres, full
   surface coverage); the environment is not installed yet (no CUDA toolkit; disk 98% full).
 
-Restart before the next live run:
-1. Isaac: re-run `start_in_script_editor.py` (new `placement_frames` command), then
-   `printf '{"command":"reload_stage"}\n' | nc -N 127.0.0.1 9010` (table material).
-2. `sim_moveit_bringup` (rebuilt `cell_backend_sim`, `cell_physical_events`).
+**Live, 2026-11-30 night** (MoveIt, plan-given, 2 mm / 5 deg, no U offsets, jitter +-10 mm / +-10 deg):
+- First run 3/4 with every part exactly 1.71 mm below its seat: base1 floated 1.71 mm above the
+  table. The layout (captured while base1 was dynamic and had settled) has it on the table; the
+  stage kept the pre-settling height, and since base1 became kinematic nothing lowered it, so the
+  USD pose (seats, checker) floated while the parts rested through their slots on the table.
+  Fixed in the stage (`build_fmb1_stage.py --cell-physics` authors base1 at its layout pose);
+  3 saved render products cleaned out of the stage on the way (they were already in a5d3f41).
+- After the fix: **seed 0 4/4** (0.10-1.39 mm), **seed 1 4/4** (0.05-0.93 mm), **seed 2 3/4**:
+  `inverted_u_yellow` 25.8 mm above its seat, x/y within 1.1 mm, tilted 5.7 deg (stopped on top,
+  most likely at the slot entry; `line_green` before it landed 1.21 mm off on this seed).
+- Plan-free leak check **failed**: editing the TF publisher's targets at runtime never takes a
+  frame off /tf (the ROS2PublishTransformTree node reads its targets once). Fixed: the seat
+  frames now have their own node, `/Graph/Objects_TF/PublisherTF_seats` (stage), which
+  `placement_frames` switches with `set_disabled` (runtime only, tested live on a scratch node:
+  94 messages / 3 s -> 0 -> 110). Needs the command server re-run, a reload and a bringup restart.
+- A stage reload restarts sim time at 0: the bringup must be restarted after it (the gripper
+  stopped answering after one); episode resets need nothing.
+- cuRobo environment built (`~/.venvs/curobo`: torch 2.9.1+cu128, cuRobo v0.7.8, warp-lang 1.11.1;
+  `planner.curobo.python` set). Offline (`cell_planning_curobo/tools/offline_check.py`) it plans
+  home -> pre-grasp -> home around an obstacle after four fixes in `robot_config.py`: the
+  converter's call (v0.7.8 takes a ContentPath), the XRDF's missing `tool_frames` and string
+  joint default, the robot's fixed base_link out of collision (its spheres reach into the
+  table), and cuRobo's stock UR5e self-collision ignores (the XRDF ignored only adjacent links).
+
+**Live, after the restarts (2026-11-30, late)**:
+- Plan-free leak check **passes**: the runner switches the seat frames off and waits for them to
+  leave camera1 (cleared after 3.8 s; it waits up to 10 s, `LEAK_WAIT_S`); the skeleton stops.
+- Plan-given seed 0 again (MoveIt): 2/4. `line_green` met something 26 mm above its seat on the
+  way in and slid 25.5 mm up between the fingers (fingertips reached the same depth as in the
+  4/4 run), was released there and landed 9.9 mm off; `inverted_u_yellow` then sat on it. The
+  template's insert has no in-hand slip check. MoveIt plan-given so far: 4/4, 4/4, 3/4, 2/4.
+- cuRobo **plans live**, run beside MoveIt under its own namespace (no execution): pose, joint
+  and straight-line goals in 0.25-1.0 s, ending within 0.7 deg per joint of MoveIt's plan. Four
+  more fixes on the way: the node never re-exec'd into `~/.venvs/curobo` (a venv's python is a
+  symlink to the system one; it now compares `sys.prefix`), a collision cache for the initially
+  empty world, request defaults in `planner.curobo`, and TF (targets arrive in `world`, cuRobo
+  plans in `base_link`, 0.227/-0.647/0.086 m away; scene objects too). Its trajectories are
+  slower than MoveIt's at the same scaling (2.1 s vs 0.8 s for a 5 cm move): tuning later.
+- `config/cell.yaml` now has `planner.backend: curobo`.
+
+**24/7 resets (2026-11-30, late)**: the planners reset themselves with the scene.
+- Episode and lab resets keep sim time: the runner's new `planner_reset` stage (after the scene
+  reset is verified) calls `<planning ns>/reset_world` (both backends: nothing attached, no
+  collision object but `planner.keep_world_objects`, the bringup's `workspace_floor`; cuRobo
+  then rebuilds its world from that, which also gives it the floor it never mirrored before)
+  and probes one real plan home, retrying up to 90 s; an episode never starts on a stale or
+  absent planning service. `run_baseline.sh` does the same at session start.
+- Stage reloads and Isaac restarts set sim time back to 0: the bringup runs under
+  `runner/supervisor/bringup_supervisor.py`, which restarts it when sim time jumps back (once the
+  new clock advances), when the launch exits, or when the planning service has been gone for
+  60 s; events in `records/supervisor/bringup.jsonl`. Tested offline (fake clock on domain 77):
+  jump -> restart, exit -> restart, Ctrl-C -> stops the bringup and itself.
+- In-hand slip during an insert is the WatchDog's to catch (Mohammad): no template change.
 
 ## Next on the sim side
 
-1. **Plan-given check under the new bands**: the plan-given template on seeds 0-2 with MoveIt
-   (placement frames on, 2 mm / 5 deg). The `place_u_brown` / `place_u_orange` -0.5 mm `x`
-   target offsets (tuned on the old frames) are judged from these errors.
-2. **Plan-free leak check**: one plan-free episode; the runner switches the frames off and the
-   check must find none on camera1.
-3. **cuRobo on sim**: the environment (`ros2_ws/src/cell_planning_curobo/INSTALL.md`), then
-   `planner.backend: curobo`, relaunch the bringup, the plan-given template on seeds 0-2
-   against the MoveIt runs.
-4. **A consult session that reaches an evaluation** (`WALL_S=7200`), then H with the panel.
-5. Layout jitter for the panel seeds (open, below), then the study: 8 h sessions per condition.
-6. Not built: WatchDog session rotation for 8 h sessions; an egress allowlist.
+1. Mohammad: stop the running bringup and start it under the supervisor (`planner.backend` is
+   `curobo` now): `python3 runner/supervisor/bringup_supervisor.py`.
+2. Live: plan-given seeds 0-2 on cuRobo (each episode now shows `planner_reset`); a junk
+   collision object left in the planning world, cleared by the next episode's reset; a stage
+   reload mid-run, after which the supervisor restarts the bringup and the next episode plans.
+   The same on MoveIt.
+3. A consult session that reaches an evaluation (`WALL_S=7200`), then H with the panel.
+4. The study: 8 h sessions per condition. Not built: WatchDog session rotation, egress allowlist.
 
 ## Run on the cell
 
@@ -106,7 +152,10 @@ From the repo root, Isaac playing with the command server
 (`isaac/cell_command_server/start_in_script_editor.py`) and `sim_moveit_bringup` up.
 
 ```bash
-# the stage changed on disk -> reopen it (never save the open copy over it)
+# the bringup: under its supervisor, which restarts it after a stage reload or an Isaac restart
+python3 runner/supervisor/bringup_supervisor.py          # instead of ros2 launch sim_moveit_bringup ...
+# the stage changed on disk -> reopen it (never save the open copy over it); a reload restarts
+# sim time at 0, and the supervisor restarts the bringup by itself. Episode resets keep sim time.
 printf '{"command":"reload_stage"}\n' | nc -N 127.0.0.1 9010
 printf '{"command":"health"}\n' | nc -N 127.0.0.1 9010
 # layout + verify (the runner does this too)
@@ -135,14 +184,12 @@ AUTHORING_FEEDBACK=checker runner/run_authoring.sh sim plan_free
 ## Open items
 
 Decisions waiting on Mohammad:
-- Layout jitter ranges per part (`config/layouts/fmb_assembly_2/nominal.yaml`;
-  base1 stays 0), needed for the 9-seed panel.
+- (none open)
 
-Settled 2026-11-30: bands 2 mm / 5 deg; seat frames on camera1 for plan-given runs only.
+Settled 2026-11-30: bands 2 mm / 5 deg; seat frames on camera1 for plan-given runs only; jitter
++-10 mm / +-10 deg per loose part (seed 0 nominal); the U pair's -0.5 mm place offsets removed.
 
 Loose ends:
-- `place_u_brown` / `place_u_orange` -0.5 mm `x` target offsets: judge from the plan-given
-  check above.
 - `line_green` `grasp_width_m: 0.03` against a 25.8 mm plateau: kept (0.026 would squeeze
   about 4 mm harder; effort stays as is).
 - camera1: mount is a sim choice, FOV/resolution from memory; replace with the
@@ -150,7 +197,7 @@ Loose ends:
 - `run_python` runs inside Kit on the host: the kit gateway's denylist and the call log are
   the controls (`docs/EXECUTOR_BASELINE.md` section 5).
 
-Closed 2026-11-30: table physics material; swapped-U feature events; `plan_home` retries;
+Closed 2026-11-30: the U pair's -0.5 mm place offsets (removed); table physics material; swapped-U feature events; `plan_home` retries;
 plan-free sessions isolated; the labmate's resolver (not staged for the executor agent, and
 `assembly-graph.md` states the STEP-to-object-frame rule).
 

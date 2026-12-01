@@ -117,6 +117,18 @@ r = CommandServerClient(str(scene.get("host", "127.0.0.1")), int(scene["port"]),
 print(f"placement frames off: hidden {r.get('hidden')}" if r.get("ok") else f"placement_frames: {r}", file=sys.stderr)
 sys.exit(0 if r.get("ok") else 1)
 PY
+  # The planning world back to the baseline before the executor agent's lab (planner_check.py).
+  python - <<'PY' || { echo "the planning service did not answer reset_world: is the bringup (or its supervisor) up?" >&2; exit 1; }
+import sys, yaml, rclpy
+from rclpy.node import Node
+from cell_platform_interfaces.platform_config import load_platform_config
+from runner.episode_runner.planner_check import ready_planner
+rclpy.init(); node = Node("baseline_planner_reset")
+import threading; threading.Thread(target=rclpy.spin, args=(node,), daemon=True).start()
+r = ready_planner(node, load_platform_config("sim"), yaml.safe_load(open("config/cell.yaml")), budget_s=60.0)
+print(f"planner reset: {'ok' if r['ok'] else r.get('last_error')} ({r.get('backend')})", file=sys.stderr)
+sys.exit(0 if r["ok"] else 1)
+PY
 fi
 PLATFORM_SESSION_DIR="$root/app" PLATFORM_RECORD_DIR="$records" PLATFORM_CONDITION="$condition" \
 PLATFORM_TASK="$root/data/tasks/$task_id/task.yaml" PLATFORM_BUDGET="$BUDGET" CELL_REPO_ROOT="$REPO" \

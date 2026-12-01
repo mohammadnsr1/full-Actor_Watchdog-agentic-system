@@ -140,6 +140,12 @@ class World:
             self.version += 1
         return len(keys)
 
+    def clear(self) -> int:
+        n = len(self._objects)
+        self._objects.clear()
+        self.version += 1
+        return n
+
     def objects(self) -> list[WorldObject]:
         return list(self._objects.values())
 

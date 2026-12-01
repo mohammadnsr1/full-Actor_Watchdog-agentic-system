@@ -1,4 +1,7 @@
 # Captured by cell_command_server capture_layout; fill verify_tolerances and jitter.
+# Jitter (2026-11-30, Mohammad): +-10 mm in x and y and +-10 deg of yaw for each loose part, per
+# seed (seed 0 is this nominal scene exactly); base1 (the fixture) and the reorient frame stay 0.
+# Not more: u_brown and inverted_u_yellow start 107 mm apart, and +-10 mm keeps them >= 79 mm.
 assembly: fmb_assembly_2
 name: nominal
 frame: world
@@ -24,8 +27,8 @@ parts:
     - -2.7216214464009728e-05
     - -0.7069976329803465
     jitter:
-      xy_m: 0.0
-      yaw_deg: 0.0
+      xy_m: 0.01
+      yaw_deg: 10.0
   u_brown:
     prim: /World/u_brown
     position:
@@ -38,8 +41,8 @@ parts:
     - -0.07853929222298375
     - 0.7027378678321837
     jitter:
-      xy_m: 0.0
-      yaw_deg: 0.0
+      xy_m: 0.01
+      yaw_deg: 10.0
   line_green:
     prim: /World/line_green
     position:
@@ -52,8 +55,8 @@ parts:
     - 0.41050214660908757
     - 0.9118596315383911
     jitter:
-      xy_m: 0.0
-      yaw_deg: 0.0
+      xy_m: 0.01
+      yaw_deg: 10.0
   inverted_u_yellow:
     prim: /World/inverted_u_yellow
     position:
@@ -66,8 +69,8 @@ parts:
     - -4.495086545494596e-07
     - -0.7069494724273682
     jitter:
-      xy_m: 0.0
-      yaw_deg: 0.0
+      xy_m: 0.01
+      yaw_deg: 10.0
   base1:
     prim: /World/base1
     position:

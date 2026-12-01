@@ -89,6 +89,7 @@ class RunnerNode:
         use_sim_time = bool(platform.get_optional("use_sim_time", default=False))
         self.node = Node("episode_runner", parameter_overrides=[Parameter("use_sim_time", value=use_sim_time)])
         cb = ReentrantCallbackGroup()
+        self.cb = cb
         pkg = {"sim": "cell_backend_sim", "hardware": "cell_backend_hw"}[platform.name]
         self.backends = importlib.import_module(pkg).build_backends(self.node, platform, cb, cell)
         self._Notice = WatchdogNotice
@@ -347,6 +348,9 @@ def stop_process(proc: subprocess.Popen | None, grace_s: float) -> int | None:
 
 # -- main -------------------------------------------------------------------------------------
 
+LEAK_WAIT_S = 10.0     # longest wait for switched-off seat frames to leave camera1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--task", default="config/tasks/fmb_assembly_2.yaml")
@@ -454,6 +458,19 @@ def main(argv: list[str] | None = None) -> int:
         if not (reset.ok and verify.ok):
             verdict.update(reason=f"reset not verified: {reset.detail or verify.detail}")
             return 2
+
+        # The planner side of the reset (24/7): the planning world back to the baseline and one
+        # real plan, so no episode starts against a planning service that went stale or is being
+        # restarted by the bringup supervisor (planner_check.py).
+        stage(verdict, "planner_reset")
+        from runner.episode_runner.planner_check import ready_planner
+
+        verdict["planner_reset"] = ready_planner(rn.node, platform, cell, rn.cb)
+        log(f"planner reset: {'ok' if verdict['planner_reset']['ok'] else verdict['planner_reset'].get('last_error')}",
+            event="planner_reset", **verdict["planner_reset"])
+        if not verdict["planner_reset"]["ok"]:
+            verdict.update(reason=f"the planning service did not come back after the reset: {verdict['planner_reset'].get('last_error')}")
+            return 2
         before = rn.backends.scene.report_poses().data.get("poses") or {}
 
         # Placements come from config/placements/<assembly>.yaml relative to the
@@ -482,17 +499,22 @@ def main(argv: list[str] | None = None) -> int:
             if not pf.ok:
                 verdict.update(reason=f"could not set the placement frames on Isaac's TF: {pf.detail}")
                 return 2
-            if not plan_given:
-                time.sleep(2.5)       # the last published seat frames age out of camera1 (max_age 2 s)
         if not plan_given:
             stage(verdict, "placement_leak_check")
             frames = [str(spec.get("placement_frame")) for spec in ((requirements.get("acceptance") or {}).get("parts") or {}).values() if spec]
-            deadline = time.monotonic() + 3.0
-            seen: list[str] = []
-            while time.monotonic() < deadline and not seen:
+            # Frames switched off a moment ago take a while to leave camera1: the ground-truth
+            # publisher drops a transform 1 s (sim) after its last update, and an observation
+            # counts as current for max_age_s after it arrived. Wait for them to go; leak only if
+            # one is still current after LEAK_WAIT_S.
+            started = time.monotonic()
+            seen = list(frames)
+            while time.monotonic() - started < LEAK_WAIT_S:
                 seen = [f for f in frames if rn.backends.executor_poses.latest(f, max_age_s=2.0) is not None]
+                if not seen:
+                    break
                 time.sleep(0.2)
-            verdict["placement_leak_check"] = {"frames": frames, "visible_to_executor": seen}
+            verdict["placement_leak_check"] = {"frames": frames, "visible_to_executor": seen,
+                                               "cleared_after_s": round(time.monotonic() - started, 2)}
             if seen:
                 verdict.update(reason=f"plan-free task, but placement frames are published on the executor's pose topic: {seen} "
                                       "(stop publishing them from Isaac)")

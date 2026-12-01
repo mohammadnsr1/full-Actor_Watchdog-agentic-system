@@ -22,6 +22,8 @@ the message constants.
 
 from __future__ import annotations
 
+import json
+
 import threading
 import time
 from typing import Any
@@ -40,6 +42,7 @@ from moveit_msgs.msg import (
 )
 from moveit_msgs.srv import (
     ApplyPlanningScene,
+    GetPlanningScene,
     GetCartesianPath,
     GetMotionPlan,
     GetStateValidity,
@@ -76,6 +79,7 @@ _SERVICE_KEYS = (
     "check_state_validity",
     "apply_planning_scene",
     "sync_scene_objects",
+    "get_planning_scene",
 )
 
 
@@ -129,6 +133,7 @@ class MoveItBackend(PlanningBackend):
         self._cartesian = node.create_client(GetCartesianPath, self._svc["compute_cartesian_path"], **kw)
         self._validity = node.create_client(GetStateValidity, self._svc["check_state_validity"], **kw)
         self._apply = node.create_client(ApplyPlanningScene, self._svc["apply_planning_scene"], **kw)
+        self._get_scene = node.create_client(GetPlanningScene, self._svc["get_planning_scene"], **kw)
         self._sync = node.create_client(SyncSceneObjects, self._svc["sync_scene_objects"], **kw)
         self._joint_sub = node.create_subscription(
             JointState, joint_state_topic, self._on_joint_state, 10, **kw
@@ -392,6 +397,18 @@ class MoveItBackend(PlanningBackend):
         obj.id = object_id
         obj.operation = CollisionObject.REMOVE
         return self._apply_object(obj)
+
+    def reset_world(self) -> WorldResult:
+        from cell_planning_service.scene_reset import DEFAULT_KEEP, reset_moveit_scene
+
+        keep = tuple(self.defaults.get("keep_world_objects") or DEFAULT_KEEP)
+        try:
+            r = reset_moveit_scene(self._call, self._get_scene, self._svc["get_planning_scene"],
+                                   self._apply, self._svc["apply_planning_scene"], keep)
+        except RuntimeError as exc:
+            raise PlanningFailure(failure_codes.WORLD_ERROR, str(exc)) from exc
+        ok = not r["still_attached"] and all(k in keep for k in r["kept"])
+        return WorldResult(ok=ok, message=json.dumps({k: r[k] for k in ("detached", "removed", "kept", "still_attached")}))
 
     def sync_collision_objects(self, object_ids: list[str]) -> WorldResult:
         srv = SyncSceneObjects.Request()

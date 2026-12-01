@@ -76,10 +76,11 @@ class PlanningServiceNode(Node):
         platform = load_platform_config(repo_root=path.parent.parent if path else None)
         namespace = str(planner.get("service_namespace") or platform.service("planning_namespace"))
         joint_state_topic = str(planner.get("joint_state_topic") or platform.topic("joint_states"))
+        moveit_defaults["keep_world_objects"] = list(planner.get("keep_world_objects") or [])
         moveit_defaults["services"] = {
             key: platform.service(key)
             for key in ("plan_kinematic_path", "compute_cartesian_path", "check_state_validity",
-                        "apply_planning_scene", "sync_scene_objects")
+                        "apply_planning_scene", "sync_scene_objects", "get_planning_scene")
         }
         group = ReentrantCallbackGroup()
         self.backend = MoveItBackend(

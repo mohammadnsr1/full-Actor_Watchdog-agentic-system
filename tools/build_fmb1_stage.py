@@ -431,6 +431,57 @@ def apply_table_material(lay):
     return {"table_top": TABLE_TOP, "material": TABLE_MATERIAL, **TABLE_FRICTION}
 
 
+# base1 on the table (2026-11-30). The nominal layout (captured 2026-11-17, when base1 was still
+# dynamic and had settled) has base1 at z = 22.38 mm, its bottom plate on the tabletop. The stage
+# kept the pre-settling 24.09 mm, and since base1 became kinematic (2026-11-24) nothing lowered it:
+# the USD pose that report_poses, the seats and the checker read floated 1.71 mm above the table,
+# and every placed part, resting through its slot on the table, read 1.71 mm below its seat.
+LAYOUT = os.path.join(REPO, "config", "layouts", "fmb_assembly_2", "nominal.yaml")
+
+
+def layout_pose(name):
+    import yaml
+
+    entry = (yaml.safe_load(open(LAYOUT)) or {})["parts"][name]
+    return [float(v) for v in entry["position"]], [float(v) for v in entry["orientation_xyzw"]]
+
+
+def apply_fixture_pose(lay, name="base1"):
+    """Author the fixture's translate and orient from the nominal layout (idempotent)."""
+    spec = lay.GetPrimAtPath(f"/World/{name}")
+    pos, (x, y, z, w) = layout_pose(name)
+    set_attr(spec, "xformOp:translate", Sdf.ValueTypeNames.Double3, Gf.Vec3d(*pos))
+    old = spec.attributes.get("xformOp:orient")
+    quat = Gf.Quatd(w, x, y, z) if old is None or old.typeName == Sdf.ValueTypeNames.Quatd else Gf.Quatf(w, x, y, z)
+    set_attr(spec, "xformOp:orient", old.typeName if old is not None else Sdf.ValueTypeNames.Quatd, quat)
+    return {"prim": f"/World/{name}", "position": pos, "orientation_xyzw": [x, y, z, w]}
+
+
+# The seat frames on their own TF publisher (2026-11-30). They stay in the stage for plan-given
+# runs, and plan-free / executor-baseline runs must not see them. The ROS2PublishTransformTree
+# node reads its targets once, when it initialises, so editing targetPrims at runtime never takes
+# them off /tf; a node of their own can be switched off and on at runtime with set_disabled (the
+# command server's placement_frames), with no USD edit at all.
+SEATS_NODE = TF_NODE + "_seats"
+
+
+def apply_seat_publisher(lay):
+    """PublisherTF keeps every target but the seat frames; PublisherTF_seats (a copy: same tick,
+    context, sim time and /tf) publishes only those (idempotent)."""
+    node = lay.GetPrimAtPath(TF_NODE)
+    targets = [Sdf.Path(str(t)) for t in node.relationships["inputs:targetPrims"].targetPathList.explicitItems]
+    if lay.GetPrimAtPath(SEATS_NODE) is not None:
+        targets += [Sdf.Path(str(t)) for t in lay.GetPrimAtPath(SEATS_NODE).relationships["inputs:targetPrims"].targetPathList.explicitItems]
+        lay.GetPrimAtPath(TF_NODE).nameParent.RemoveNameChild(lay.GetPrimAtPath(SEATS_NODE))
+    seats = [t for t in targets if str(t).endswith("_placement")]
+    rest = [t for t in targets if not str(t).endswith("_placement")]
+    if not Sdf.CopySpec(lay, Sdf.Path(TF_NODE), lay, Sdf.Path(SEATS_NODE)):
+        sys.exit(f"could not copy {TF_NODE} to {SEATS_NODE}")
+    node.relationships["inputs:targetPrims"].targetPathList.explicitItems = list(dict.fromkeys(rest))
+    lay.GetPrimAtPath(SEATS_NODE).relationships["inputs:targetPrims"].targetPathList.explicitItems = list(dict.fromkeys(seats))
+    return {"tf_targets": len(rest), "seat_targets": [str(t) for t in seats]}
+
+
 def apply_cell_physics(lay, binding):
     """Author CELL_PHYSICS on the stage root layer's part prims and the table material (idempotent)."""
     for name in binding["parts"]:
@@ -441,6 +492,8 @@ def apply_cell_physics(lay, binding):
             set_attr(spec, attr, type_name, value)
     out = {name: {a: v for a, (_, v) in cell_physics_for(name).items()} for name in binding["parts"]}
     out["table"] = apply_table_material(lay)
+    out["base1_pose"] = apply_fixture_pose(lay, "base1")
+    out["seat_publisher"] = apply_seat_publisher(lay)
     return out
 
 
@@ -528,6 +581,18 @@ def check(stage_path, binding, old_world=None, bundle_root_attrs=None):
     mat = st.GetPrimAtPath(TABLE_MATERIAL)
     fr = UsdPhysics.MaterialAPI(mat).GetStaticFrictionAttr().Get() if mat and mat.HasAPI(UsdPhysics.MaterialAPI) else None
     report["table_material"] = {"bound": bound, "static_friction": fr}
+    b1 = UsdGeom.Xformable(st.GetPrimAtPath("/World/base1")).ComputeLocalToWorldTransform(0).ExtractTranslation()
+    want, _ = layout_pose("base1")
+    off = max(abs(b1[i] - want[i]) for i in range(3))
+    report["base1_vs_layout_mm"] = round(off * 1000, 4)
+    seats_prim = st.GetPrimAtPath(SEATS_NODE)
+    seat_targets = [str(t) for t in seats_prim.GetRelationship("inputs:targetPrims").GetTargets()] if seats_prim else []
+    main_targets = [str(t) for t in st.GetPrimAtPath(TF_NODE).GetRelationship("inputs:targetPrims").GetTargets()]
+    report["seat_publisher"] = seat_targets
+    if len(seat_targets) != 4 or any(t.endswith("_placement") for t in main_targets):
+        problems.append(f"the seat frames must be on {SEATS_NODE} alone (run --cell-physics)")
+    if off > 1e-5:
+        problems.append(f"base1 is {off * 1000:.3f} mm from its nominal-layout pose (run --cell-physics)")
     if bound != TABLE_MATERIAL or fr is None or abs(fr - TABLE_FRICTION["static"]) > 1e-6:
         problems.append(f"tabletop {TABLE_TOP} has no {TABLE_MATERIAL} physics binding (run --cell-physics)")
     targets = st.GetPrimAtPath(TF_NODE).GetRelationship("inputs:targetPrims").GetTargets()
