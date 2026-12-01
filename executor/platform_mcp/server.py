@@ -442,10 +442,22 @@ def _shutdown() -> None:
             pass
 
 
+def _on_signal(signum: int, _frame: Any) -> None:
+    """uvicorn handles SIGTERM/SIGINT while it serves, then re-raises the signal once it has
+    shut down: end here, with the session_ended event and ROS shut down, instead of dying
+    on the default handler."""
+    EVENTS.emit("session_ended", signal=int(signum))
+    _shutdown()
+    os._exit(0)
+
+
 def main() -> None:
     import atexit
+    import signal
 
     atexit.register(_shutdown)
+    signal.signal(signal.SIGTERM, _on_signal)
+    signal.signal(signal.SIGINT, _on_signal)
     ap = argparse.ArgumentParser()
     ap.add_argument("--http", default="", help="host:port for streamable HTTP (default: stdio)")
     ap.add_argument("--kit-http", default="", help="host:port to also serve the `kit` gateway (kit_gateway.py)")

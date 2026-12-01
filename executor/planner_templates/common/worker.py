@@ -363,7 +363,7 @@ class Worker:
             raise StepFailed(f"plan_cartesian failed (fraction {res.fraction:.2f}): {res.report.failure_code} {res.report.failure_reason}")
         return res.trajectory
 
-    def plan_home(self, vel: float, acc: float) -> Any:
+    def plan_home(self, vel: float, acc: float, attempts: int = 3) -> Any:
         if not self.home:
             raise StepFailed("scene.home_joint_positions is empty in the platform config")
         req = self._PlanToJoints.Request()
@@ -371,10 +371,12 @@ class Worker:
         req.joint_names = list(self.home)
         req.joint_positions = [float(v) for v in self.home.values()]
         req.max_velocity_scaling, req.max_acceleration_scaling = vel, acc
-        res = self._call(self.plan_joints, req, 90.0, "plan_to_joints")
-        if not res.ok:
-            raise StepFailed(f"plan_to_joints failed: {res.report.failure_code} {res.report.failure_reason}")
-        return res.trajectory
+        res = None
+        for _ in range(attempts):  # as plan_to_pose: MoveIt failed one home plan in three (fmb1-given-s1-seed1)
+            res = self._call(self.plan_joints, req, 90.0, "plan_to_joints")
+            if res.ok:
+                return res.trajectory
+        raise StepFailed(f"plan_to_joints failed: {res.report.failure_code} {res.report.failure_reason}")
 
     def execute(self, trajectory: Any, label: str) -> None:
         self.fact("arm_goal", detail=label)

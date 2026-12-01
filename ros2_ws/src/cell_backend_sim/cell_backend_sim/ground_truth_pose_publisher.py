@@ -18,6 +18,11 @@ Parameters
     registry_path   model_registry.yaml (default: robot_backend's installed copy)
     rate_hz         publish rate (default: platforms/sim.yaml poses.publish_rate_hz)
 
+A frame whose transform stopped arriving more than STALE_S (sim time) ago is not
+published: tf2 keeps the last transform of a frame forever, so without this a frame
+taken off Isaac's TF publisher (placement_frames(publish=false), plan-free runs)
+would stay on both topics.
+
 Why TF -> topic rather than letting consumers read TF: WatchDog's pose
 interface must look the same on hardware, where there is no object TF.
 """
@@ -33,6 +38,8 @@ import yaml
 from rclpy.node import Node
 
 from cell_platform_interfaces.platform_config import load_platform_config
+
+STALE_S = 1.0     # sim seconds: a transform older than this is a frame Isaac no longer publishes
 
 
 def _registry_object_frames(path: Path) -> dict[str, dict[str, str]]:
@@ -102,7 +109,9 @@ class GroundTruthPosePublisher(Node):
 
         msg = self._Detection3DArray()
         msg.header.frame_id = self.world_frame
-        msg.header.stamp = self.get_clock().now().to_msg()
+        now = self.get_clock().now()
+        msg.header.stamp = now.to_msg()
+        now_ns = int(now.nanoseconds)
         for object_id, frame in self.frames.items():
             try:
                 tf = self.tf_buffer.lookup_transform(frame["lookup_frame"], frame["tf_frame"], Time())
@@ -111,6 +120,9 @@ class GroundTruthPosePublisher(Node):
                     self._missing_logged.add(object_id)
                     self.get_logger().warning(f"no TF for {object_id} ({frame['lookup_frame']} -> {frame['tf_frame']}): {exc}")
                 continue
+            stamp_ns = int(tf.header.stamp.sec) * 1_000_000_000 + int(tf.header.stamp.nanosec)
+            if stamp_ns and (now_ns - stamp_ns) / 1e9 > STALE_S:
+                continue                                  # no longer published (or the sim stalled)
             self._missing_logged.discard(object_id)
             det = Detection3D()
             det.header.frame_id = frame["lookup_frame"]

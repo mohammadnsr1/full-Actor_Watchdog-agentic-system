@@ -74,13 +74,18 @@ def test_compose_rotation():
     assert abs(out[0]) < 1e-9 and abs(out[1] - 1.0) < 1e-9
 
 
-def test_rg2_spheres_template_is_refused(tmp_path: Path):
-    repo = Path(__file__).resolve().parents[4]
-    template = repo / "config" / "robot" / "rg2_collision_spheres.yaml"
-    if not template.is_file():
-        pytest.skip("template not found")
+def test_rg2_spheres_empty_is_refused_and_the_fitted_file_loads(tmp_path: Path):
+    empty = tmp_path / "empty.yaml"
+    empty.write_text("spheres:\n" + "".join(f"  {link}: []\n" for link in RG2_LINKS), encoding="utf-8")
     with pytest.raises(RuntimeError):
-        load_rg2_spheres(template)
+        load_rg2_spheres(empty)
+    repo = Path(__file__).resolve().parents[4]
+    fitted = repo / "config" / "robot" / "rg2_collision_spheres.yaml"      # tools/fit_rg2_spheres.py
+    if not fitted.is_file():
+        pytest.skip("config/robot/rg2_collision_spheres.yaml not found")
+    spheres = load_rg2_spheres(fitted)
+    assert set(spheres) == set(RG2_LINKS) and all(len(v) >= 2 for v in spheres.values())
+    assert all(0.0 < s["radius"] <= 0.03 for v in spheres.values() for s in v)
 
 
 def test_rg2_spheres_filled_ok(tmp_path: Path):

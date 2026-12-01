@@ -31,7 +31,17 @@ from cell_platform_interfaces.platform_config import load_cell_yaml, load_platfo
 from cell_platform_interfaces.signals import status_of
 from cell_platform_interfaces.timebase import wall_ns, wall_time_iso
 from cell_platform_interfaces.topic_poses import TopicPoseSource
-from cell_physical_events.detectors import EffortDetector, MotionDetector, PartDetector, PoseSample, contact_event
+from cell_physical_events.detectors import (EffortDetector, MotionDetector, PartDetector, PoseSample, contact_event,
+                                            with_interchangeable_seats)
+
+
+def _interchangeable_groups(repo_root: Path) -> list[list[str]]:
+    """acceptance.interchangeable of every requirements file (config/requirements/)."""
+    groups: list[list[str]] = []
+    for f in sorted((repo_root / "config" / "requirements").glob("*.yaml")):
+        doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        groups += [list(g) for g in ((doc.get("acceptance") or {}).get("interchangeable") or []) if g]
+    return groups
 
 
 def _load_parts(path: Path) -> tuple[dict[str, dict[str, str]], set[str]]:
@@ -60,6 +70,7 @@ class PhysicalEventsNode(Node):
         parts, frames = _load_parts(parts_path)
         if not parts:
             raise RuntimeError(f"no enabled parts in {parts_path}")
+        parts = with_interchangeable_seats(parts, _interchangeable_groups(self.platform.repo_root))
         self._PhysicalEvent = PhysicalEvent
         self.pub = self.create_publisher(PhysicalEvent, self.platform.topic("physical_events"), 50)
         self.arm_joints = self.platform.joints("arm")

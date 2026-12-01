@@ -28,8 +28,9 @@ def _median(xs: list) -> float | None:
 def summary(repo: Path = REPO) -> dict:
     runs = []
     for d in sorted((repo / "records" / "authoring").glob("*")):
-        if not (d / "agent_config.json").is_file() or not (d / "session.json").is_file():
-            continue                                    # M7 sessions and checks have no baseline config
+        if not (d / "agent_config.json").is_file():
+            continue                                    # M7 sessions have no baseline config; a session
+                                                        # without session.json never called the platform: unproven
         m = json.loads((d / "metrics.json").read_text()) if (d / "metrics.json").is_file() else study_metrics.metrics(d, repo)
         p = repo / "records" / "study" / m["session"] / "panel.json"
         m["panel"] = json.loads(p.read_text()) if p.is_file() else None

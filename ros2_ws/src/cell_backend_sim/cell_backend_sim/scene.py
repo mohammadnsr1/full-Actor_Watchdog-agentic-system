@@ -114,6 +114,12 @@ class SimScene(SceneBackend):
         response = self.client.call("reload_stage", timeout_s=timeout_s)
         return SceneResult(bool(response.get("ok", False)), detail=str(response.get("error", response.get("detail", ""))), data=response)
 
+    def placement_frames(self, publish: bool | None = None) -> SceneResult:
+        """The seat frames on (plan-given) or off (plan-free, executor baseline) Isaac's TF."""
+        params = {} if publish is None else {"publish": bool(publish)}
+        response = self.client.call("placement_frames", **params)
+        return SceneResult(bool(response.get("ok", False)), detail=str(response.get("error", "")), data=response)
+
     def report_poses(self) -> SceneResult:
         response = self.client.call("report_poses")
         return SceneResult(bool(response.get("ok", False)), detail=str(response.get("error", "")), data=response)

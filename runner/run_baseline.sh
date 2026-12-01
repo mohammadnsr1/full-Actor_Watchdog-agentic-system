@@ -106,6 +106,18 @@ JSON
 set +u      # the ROS setup scripts and the venv read unset variables
 source /opt/ros/jazzy/setup.bash; source ros2_ws/install/setup.bash; source ros2_ws/.venv/bin/activate
 set -u
+# No seat frames on Isaac's TF while the executor agent works (Mohammad, 2026-11-30: they stay
+# in the stage for plan-given runs only); evaluation episodes set them again per episode.
+if [ "${SHELL_ONLY:-0}" != 1 ]; then
+  python - <<'PY' || { echo "could not switch the placement frames off: restart the cell command server (start_in_script_editor.py) if it predates placement_frames" >&2; exit 1; }
+import sys, yaml
+from cell_backend_sim.scene import CommandServerClient
+scene = yaml.safe_load(open("config/platforms/sim.yaml"))["scene"]
+r = CommandServerClient(str(scene.get("host", "127.0.0.1")), int(scene["port"]), timeout_s=10.0).call("placement_frames", publish=False)
+print(f"placement frames off: hidden {r.get('hidden')}" if r.get("ok") else f"placement_frames: {r}", file=sys.stderr)
+sys.exit(0 if r.get("ok") else 1)
+PY
+fi
 PLATFORM_SESSION_DIR="$root/app" PLATFORM_RECORD_DIR="$records" PLATFORM_CONDITION="$condition" \
 PLATFORM_TASK="$root/data/tasks/$task_id/task.yaml" PLATFORM_BUDGET="$BUDGET" CELL_REPO_ROOT="$REPO" \
 OMNI_KIT_MCP_PORT="$KIT_PORT" KIT_MCP_NAMESPACE=lab KIT_MCP_PATH="$KIT_MCP_PATH" \
@@ -124,6 +136,8 @@ stop_pid() {    # stop_pid PID NAME SECONDS: TERM, wait, then KILL
 }
 cleanup() {
   trap - EXIT; trap '' INT TERM            # a second Ctrl-C must not cut the cleanup short
+  set +e                                   # nothing in the cleanup may end it early (the wall-time
+                                           # path arrives here with set -e back on)
   echo "stopping session $session" >&2
   if [ -n "$container" ] && docker ps -q --filter "name=^$container\$" | grep -q .; then
     echo "  the executor agent's container (up to 10 s)" >&2

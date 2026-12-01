@@ -324,3 +324,22 @@ def contact_event(event: str, pad: str, body: str, impulse: float, on_pad_surfac
     obj = object_id_for_prim(body, known_ids)
     detail = f"pad {pad} {event} {obj}; peak impulse {impulse:.4g}; on pad surface: {bool(on_pad_surface)}"
     return Event(kind, [pad, obj], "contact_report", 1.0, float(impulse), detail, t_ns)
+
+
+def with_interchangeable_seats(parts: dict[str, dict[str, str]], groups: list[list[str]]) -> dict[str, dict[str, str]]:
+    """Each part of an interchangeable group (requirements `acceptance.interchangeable`, e.g. the
+    identical U pair) also approaches and engages the group's other seats: a part placed in its
+    twin's slot is seated (acceptance allows the swap), so it gets its feature events too.
+    The extra features are keyed `<kind>@<other part>`; the part's own are unchanged."""
+    out = {pid: dict(features) for pid, features in parts.items()}
+    for group in groups or []:
+        members = [str(m) for m in group if str(m) in parts]
+        for pid in members:
+            for other in members:
+                if other == pid:
+                    continue
+                for kind, frame in parts[other].items():
+                    if "@" not in kind and frame not in out[pid].values():
+                        out[pid][f"{kind}@{other}"] = frame
+    return out
+

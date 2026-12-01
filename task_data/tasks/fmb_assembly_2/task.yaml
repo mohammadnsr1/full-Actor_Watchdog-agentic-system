@@ -30,10 +30,10 @@ mate_realization:
   physical_only: ['mate:00', 'mate:01', 'mate:02', 'mate:03']
   note: 'nothing is ever welded or attached: seated parts are held by contact only'
 tolerances:
-- {target: 'u_brown (occurrence:01) at its seat', position_m: 0.01, orientation_deg: 10.0}
-- {target: 'u_orange (occurrence:04) at its seat', position_m: 0.02, orientation_deg: 10.0}
-- {target: 'line_green (occurrence:02) at its seat', position_m: 0.015, orientation_deg: 10.0}
-- {target: 'inverted_u_yellow (occurrence:03) at its seat', position_m: 0.012, orientation_deg: 10.0}
+- {target: 'u_brown (occurrence:01) at its seat', position_m: 0.002, orientation_deg: 5.0}
+- {target: 'u_orange (occurrence:04) at its seat', position_m: 0.002, orientation_deg: 5.0}
+- {target: 'line_green (occurrence:02) at its seat', position_m: 0.002, orientation_deg: 5.0}
+- {target: 'inverted_u_yellow (occurrence:03) at its seat', position_m: 0.002, orientation_deg: 5.0}
 - {target: base1 undisturbed, position_m: 0.005}
 layouts:
   regime: fixed_with_seeded_jitter

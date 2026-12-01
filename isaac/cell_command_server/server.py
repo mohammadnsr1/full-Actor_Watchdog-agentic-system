@@ -21,6 +21,12 @@ Commands
                                 see contacts.py); contacts_poll(since) returns them
                                 and the active pairs for the ROS-side relay
     capture_layout(name)        write the current part poses as a layout file (helper)
+    placement_frames(publish?)  the seat frames (/World/<fixture>/<part>_placement, from
+                                config/placements/) on or off the stage's TF publisher;
+                                without `publish`, only reports. The stage file keeps them
+                                (plan-given episodes read them on camera1); plan-free and
+                                executor-baseline runs switch them off (runner, launcher).
+                                Edited in the session layer: never saved into the USD.
 
 Config: config/platforms/sim.yaml `scene` (port, prim paths, home joints,
 gripper open position, contact pads, intruder root) read at start. The
@@ -115,6 +121,7 @@ class CellCommandServer:
             "contacts_enable": self._cmd_contacts_enable,
             "contacts_poll": self._cmd_contacts_poll,
             "capture_layout": self._cmd_capture_layout,
+            "placement_frames": self._cmd_placement_frames,
             "setup_cameras": self._cmd_setup_cameras,
             "timeline": self._cmd_timeline,
             "save_stage": self._cmd_save_stage,
@@ -458,6 +465,42 @@ class CellCommandServer:
         elif action:
             return {"ok": False, "error": f"timeline action {action!r}: use play or stop"}
         return {"ok": True, "playing": K.is_playing()}
+
+    def _placement_prims(self) -> list[str]:
+        """Every seat frame named in config/placements/*.yaml that exists on the stage."""
+        out = []
+        for f in sorted((repo_root() / "config" / "placements").glob("*.yaml")):
+            doc = yaml.safe_load(f.read_text()) or {}
+            fixture = str(doc.get("fixture", "") or "")
+            for name in (doc.get("placements") or {}):
+                path = f"/World/{fixture}/{name}"
+                if fixture and K.prim_exists(path) and path not in out:
+                    out.append(path)
+        return out
+
+    def _cmd_placement_frames(self, p: dict[str, Any]) -> dict[str, Any]:
+        from pxr import Sdf, Usd
+
+        frames = self._placement_prims()
+        stage = K.stage()
+        node = stage.GetPrimAtPath(TF_PUBLISHER_NODE)
+        if not node.IsValid():
+            return {"ok": False, "error": f"{TF_PUBLISHER_NODE} not on the stage"}
+        rel = node.GetRelationship("inputs:targetPrims")
+        if "publish" in p:
+            session = stage.GetSessionLayer()
+            with Usd.EditContext(stage, session):
+                spec = session.GetPrimAtPath(TF_PUBLISHER_NODE)
+                rel_spec = spec.relationships.get("inputs:targetPrims") if spec else None
+                if rel_spec is not None:                 # drop our earlier opinion: back to the file's list
+                    spec.RemoveProperty(rel_spec)
+                if not bool(p["publish"]):
+                    keep = [t for t in rel.GetTargets() if str(t) not in frames]
+                    rel.SetTargets([Sdf.Path(str(t)) for t in keep])
+        targets = [str(t) for t in rel.GetTargets()]
+        published = [f for f in frames if f in targets]
+        return {"ok": True, "publishing": bool(published), "published": published,
+                "hidden": [f for f in frames if f not in targets]}
 
     def _cmd_save_stage(self, _p: dict[str, Any]) -> dict[str, Any]:
         # Saving while playing would write simulated poses and joint states into

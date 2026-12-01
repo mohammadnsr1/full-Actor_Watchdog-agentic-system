@@ -117,6 +117,8 @@ Arrows show who calls or starts whom (▲▼ both ways where data flows back). R
  episode runner   → itself                 lock records/.cell.lock, wait for /clock, health check
  episode runner   → Isaac command srv      load_layout(assembly, layout, seed), verify_reset
  episode runner   → Isaac command srv      report_poses  -> 'before' snapshot
+ episode runner   → Isaac command srv      placement_frames(publish = plan-given task); plan-free and
+                                           executor-baseline tasks: leak check (no seat frame on camera1)
  episode runner   → recorder               start bag + frames
  episode runner   → orchestrator           declare episode_id + guard_mode (resets the previous episode)
  episode runner   → WatchDog               start claude -p (plan_blind), session dir records/<id>/watchdog
@@ -201,12 +203,15 @@ See `docs/INDEPENDENCE.md` for each channel and where it is cut.
  tools/build_fmb1_stage.py  +  assets/usd/fmb1/binding.json   (body -> prim, prim <- object transform)
    ├─► assets/usd/fmb1/<part>.usda              payload of /World/<part>; fmb1's frame as child fmb1_occurrence_NN
    ├─► assets/usd/assembly_room.usd             CELL_PHYSICS (base1 kinematic, depenetration 0.5 m/s, CCD),
+   │                                            table material 0.8/0.6 on the tabletop collider,
    │                                            /World/base1/<part>_placement = fmb1's seat
    └─► config/placements/fmb_assembly_2.yaml    the same seats relative to base1 + each part's symmetries
                                     │
         ┌───────────────────────────┴──────────────────────────────┐
         ▼ executor (camera1 / TF)                                  ▼ WatchDog side (camera2, derived from base1's pose)
-   placement frames as published by Isaac              WatchDog inspect_acceptance, cell_physical_events,
+   placement frames as published by Isaac,             WatchDog inspect_acceptance, cell_physical_events,
+   plan-given runs only (placement_frames; the
+   session layer, never saved)
                                                        runner checker
 ```
 

@@ -6,6 +6,8 @@ The executor-baseline plan and decisions: `docs/EXECUTOR_BASELINE.md`.
 
 ## Where we are
 
+- `records/` and `executor/workspace/` were cleared 2026-11-30 evening; earlier results
+  are in `docs/PROGRESS.md` only.
 - Sim cell, fmb1 stage: the plan-given template places 4/4 (`fmb1-given-s1`,
   seeds 0 and 2). The nominal layout has no jitter, so seeds do not vary the start yet.
 - Built 2026-11-25: EB2 (task records, checker modulo symmetry and the interchangeable
@@ -46,48 +48,57 @@ began writing its planner; stopped by hand at 13 min). Fixed after G (offline, t
   or a scene reset, and each wake reports its `lag` (event age, queued, dropped).
 - Rebuilt here: `robot_backend`. Nothing else to restart; no image rebuild.
 
-**G2. The consult session again** (costs tokens; ~20 min)
-```bash
-WALL_S=1200 runner/run_baseline.sh consult
-```
-In a second terminal, the executor agent and the lab WatchDog agent side by side:
-```bash
-S=$(ls -td records/authoring/*consult* | head -1)
-tail -f $S/mcp_calls_executor.jsonl | jq -c '{t: .wall_time_iso[11:19], server, tool, ok, s: .elapsed_sec}'
-tail -f $S/events_executor.jsonl | jq -c '{t: .wall_time_iso[11:19], event_type, payload}'
-tail -f $S/watchdog_lab/mcp_calls_watchdog.jsonl | jq -c '{t: .wall_time_iso[11:19], tool, ok, s: .elapsed_sec}'
-```
-Expect: calls appear within a second of happening; `lab_action` events for `reset_scene`,
-`set`, `restore`; the lab WatchDog agent calls `arm_custom_monitor` before its first
-`wait_for_event`, and `watchdog_lab/events_watchdog.jsonl` is no longer empty; its waits
-carry `lag`. **Press Ctrl-C after ~10 min**: the launcher prints the cleanup steps and
-returns within about a minute; `docker ps` shows no `authoring-*` container, and
-`ps aux | grep -E "platform_mcp|claude -p"` nothing of the session. Send me the folder name.
+**G2** — **ran 2026-11-30** (`fmb_assembly_2-consult-20261201T002636Z`, 20 min, ended on
+`WALL_S`): the call and event logs were written live; the lab WatchDog agent armed 9
+non-halting monitors (clamp effort, free-part slip, base1 still) and 2 wake conditions before
+its first wait, re-armed them after each `reset_scene`, and every event wake carried `lag`
+(one `motion_started` 22 s old, nothing dropped); no consultations. The executor agent
+($3.98, 92 turns, 90 calls) was hand-testing a u_brown pick when time ran out; the lab
+WatchDog agent cost $0.74. **H**: `metrics.json` written (unproven: no evaluation reached).
+Found and fixed: the launcher's cleanup died on the wall-time path (`set -e` was back on and
+`wait` on the finished container failed), leaving the platform server and the lab WatchDog
+agent running (ended by hand; the lab WatchDog agent stopped on `authoring_session_end` in
+4 s). Also: the platform server now writes `session_ended` (uvicorn re-raised SIGTERM past it),
+and `study_summary.py` counts a session that never called the platform as unproven.
 
-**H. The study tools on that session** (no cell needed for the first)
-```bash
-python3 tools/study_metrics.py records/authoring/<session>     # writes metrics.json there
-python3 tools/run_panel.py records/authoring/<session>         # cell up; 9 episodes; needs a submission
-python3 tools/study_summary.py                                 # records/study/summary.json
-```
+## Changed 2026-11-30 (evening), offline; restarts needed before the next live run
 
-## After EB7: what is left on the sim side
+- **Acceptance bands**: 2 mm and 5 deg for all four parts (registry -> `watchdog_parts.yaml`,
+  `task.yaml`); effort limits unchanged. Not 1 mm: the slots give +-1.4 mm of play and a part
+  set exactly on its seat settles 1.7 mm off.
+- **Seat frames on camera1 only for plan-given runs** (Mohammad: they stay in the stage for
+  the plan-given option). The command server's `placement_frames(publish)` takes them off
+  Isaac's TF publisher in the session layer (never saved into the USD); the runner sets them
+  per episode (on for a task with steps, off otherwise, and the leak check now covers executor
+  baseline tasks too); `run_baseline.sh` switches them off at session start; the ground-truth
+  publisher drops a frame whose TF is older than 1 s sim.
+- **Table physics material** 0.8/0.6 on the tabletop collider (`build_fmb1_stage.py
+  --cell-physics`, stage file changed on disk; checks pass).
+- **Swapped U parts** get `part_approaching/engaged_feature` against the twin's seat
+  (`cell_physical_events`, from `acceptance.interchangeable`).
+- **`plan_home`** retries three times like `plan_to_pose` (the 1-in-3 MoveIt failure).
+- **Plan-free sessions** each get a settings file denying the other sessions' folders.
+- **cuRobo**: RG2 collision spheres fitted (`tools/fit_rg2_spheres.py`, 122 spheres, full
+  surface coverage); the environment is not installed yet (no CUDA toolkit; disk 98% full).
 
-1. **A session that reaches an evaluation** (G3): `WALL_S=7200` consult, to see
-   `evaluate_planner` with the episode WatchDog agent, the lab WatchDog agent quiet in
-   between, a submission, and H's panel on it.
-2. **cuRobo on sim** (planned with MoveIt so far). Needs: the cuRobo environment
-   (`ros2_ws/src/cell_planning_curobo/INSTALL.md` section 1, this machine's RTX A4500,
-   driver 580), `planner.curobo.python`, and the RG2 collision spheres
-   (`config/robot/rg2_collision_spheres.yaml` is empty; the backend refuses to start
-   without them; can be fitted offline from the RG2 meshes). Then `planner.backend: curobo`,
-   relaunch the bringup, and the plan-given template on seeds 0-2 against the MoveIt runs.
-3. **Decisions before the study runs** (Open items below): the referee's bands, layout
-   jitter for the panel seeds, camera1's placement frames in the baseline condition.
-4. **The study**: full 8 h sessions, baseline and consult, a few each; `run_panel.py` on
-   each submission; `study_summary.py`.
-5. Not built: WatchDog session rotation for 8 h sessions (context growth); an egress
-   allowlist for the container.
+Restart before the next live run:
+1. Isaac: re-run `start_in_script_editor.py` (new `placement_frames` command), then
+   `printf '{"command":"reload_stage"}\n' | nc -N 127.0.0.1 9010` (table material).
+2. `sim_moveit_bringup` (rebuilt `cell_backend_sim`, `cell_physical_events`).
+
+## Next on the sim side
+
+1. **Plan-given check under the new bands**: the plan-given template on seeds 0-2 with MoveIt
+   (placement frames on, 2 mm / 5 deg). The `place_u_brown` / `place_u_orange` -0.5 mm `x`
+   target offsets (tuned on the old frames) are judged from these errors.
+2. **Plan-free leak check**: one plan-free episode; the runner switches the frames off and the
+   check must find none on camera1.
+3. **cuRobo on sim**: the environment (`ros2_ws/src/cell_planning_curobo/INSTALL.md`), then
+   `planner.backend: curobo`, relaunch the bringup, the plan-given template on seeds 0-2
+   against the MoveIt runs.
+4. **A consult session that reaches an evaluation** (`WALL_S=7200`), then H with the panel.
+5. Layout jitter for the panel seeds (open, below), then the study: 8 h sessions per condition.
+6. Not built: WatchDog session rotation for 8 h sessions; an egress allowlist.
 
 ## Run on the cell
 
@@ -124,34 +135,24 @@ AUTHORING_FEEDBACK=checker runner/run_authoring.sh sim plan_free
 ## Open items
 
 Decisions waiting on Mohammad:
-- The referee's bands (`watchdog_parts.yaml` tolerances, also told to the executor agent in
-  `task.yaml`): 10-20 mm and 10 deg, against fmb1's own 1 mm / 1 deg, and different for
-  the two identical U parts (u_brown 10 mm, u_orange 20 mm). A part stuck halfway into its
-  slot can be within 20 mm of its seat.
-- camera1's pose channel carries the `<part>_placement` frames in the baseline condition
-  too (the labmate's channel has object frames only; the agent has the seats in the graph
-  either way). Keep, or stop publishing them for baseline sessions.
 - Layout jitter ranges per part (`config/layouts/fmb_assembly_2/nominal.yaml`;
   base1 stays 0), needed for the 9-seed panel.
-- `place_u_brown` / `place_u_orange` keep a -0.5 mm `x` target offset tuned on the
-  old frames (aims 0.5 mm off the exact seat).
+
+Settled 2026-11-30: bands 2 mm / 5 deg; seat frames on camera1 for plan-given runs only.
 
 Loose ends:
-- The table has no physics material (labmate's 0.8/0.6); part-on-table friction ~0.65.
-- The labmate's resolver composes STEP-frame features with centroid-frame placements
-  (16.7 mm for Body1); check before the prompts point the agent at `frame()`/`locate()`.
-- `run_python` (EB3) runs inside Kit on the host and can read host files
-  (`docs/EXECUTOR_BASELINE.md` section 5).
-- `cell_physical_events` emits approach/engage only against a part's own frame, so
-  a swapped U part gets no `part_engaged_feature` (acceptance itself handles the swap).
-- `line_green` `grasp_width_m: 0.03` against a 25.8 mm plateau (consider 0.026);
-  MoveIt occasionally fails the `pick_inverted_u_yellow` pre-grasp plan (1 of 3).
-- cuRobo: `cell_planning_curobo` written, not installed (`planner.curobo.python`);
-  every episode so far planned with MoveIt.
-- Plan-free sessions can read other plan-free sessions' planners; clear
-  `executor/workspace/plan_free/` between sessions that must be independent.
+- `place_u_brown` / `place_u_orange` -0.5 mm `x` target offsets: judge from the plan-given
+  check above.
+- `line_green` `grasp_width_m: 0.03` against a 25.8 mm plateau: kept (0.026 would squeeze
+  about 4 mm harder; effort stays as is).
 - camera1: mount is a sim choice, FOV/resolution from memory; replace with the
   hand-eye calibration when it exists (`config/cameras/`).
+- `run_python` runs inside Kit on the host: the kit gateway's denylist and the call log are
+  the controls (`docs/EXECUTOR_BASELINE.md` section 5).
+
+Closed 2026-11-30: table physics material; swapped-U feature events; `plan_home` retries;
+plan-free sessions isolated; the labmate's resolver (not staged for the executor agent, and
+`assembly-graph.md` states the STEP-to-object-frame rule).
 
 ## Hardware (`TODO(mohammad)`)
 

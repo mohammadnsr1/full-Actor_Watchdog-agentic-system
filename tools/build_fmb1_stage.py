@@ -406,15 +406,42 @@ def edit_stage(lay, binding, bundle_root_attrs):
     return len(old), len(rel.targetPathList.explicitItems)
 
 
+# The tabletop the parts rest on (the Vention table's panel; its top is at z = 4.9 mm) had no
+# physics material, so PhysX's default 0.5/0.5 met the parts' printed_plastic 0.8/0.6 and the
+# average combine gave 0.65 static. The labmate's fmb1 regime gives the table 0.8/0.6 (loose end
+# closed 2026-11-30): part-on-table friction becomes 0.8/0.6.
+TABLE_TOP = "/World/vention/VentionAssembly_393251_v88_0/imported_PANEL_B2F52AEB2A0D_804849_271/Mesh_91"
+TABLE_MATERIAL = "/World/Physics_Materials/table_material"
+TABLE_FRICTION = {"static": 0.8, "dynamic": 0.6, "restitution": 0.0}
+
+
+def apply_table_material(lay):
+    """A physics material on the tabletop collider, bound for the physics purpose (idempotent)."""
+    from pxr import UsdPhysics, UsdShade
+
+    st = Usd.Stage.Open(lay, load=Usd.Stage.LoadNone)
+    st.SetEditTarget(lay)
+    mat = UsdShade.Material.Define(st, TABLE_MATERIAL)
+    api = UsdPhysics.MaterialAPI.Apply(mat.GetPrim())
+    api.CreateStaticFrictionAttr().Set(TABLE_FRICTION["static"])
+    api.CreateDynamicFrictionAttr().Set(TABLE_FRICTION["dynamic"])
+    api.CreateRestitutionAttr().Set(TABLE_FRICTION["restitution"])
+    top = st.OverridePrim(TABLE_TOP)
+    UsdShade.MaterialBindingAPI.Apply(top).Bind(mat, UsdShade.Tokens.weakerThanDescendants, "physics")
+    return {"table_top": TABLE_TOP, "material": TABLE_MATERIAL, **TABLE_FRICTION}
+
+
 def apply_cell_physics(lay, binding):
-    """Author CELL_PHYSICS on the stage root layer's part prims (idempotent)."""
+    """Author CELL_PHYSICS on the stage root layer's part prims and the table material (idempotent)."""
     for name in binding["parts"]:
         spec = lay.GetPrimAtPath(f"/World/{name}")
         if spec is None:
             sys.exit(f"/World/{name} not in the stage root layer")
         for attr, (type_name, value) in cell_physics_for(name).items():
             set_attr(spec, attr, type_name, value)
-    return {name: {a: v for a, (_, v) in cell_physics_for(name).items()} for name in binding["parts"]}
+    out = {name: {a: v for a, (_, v) in cell_physics_for(name).items()} for name in binding["parts"]}
+    out["table"] = apply_table_material(lay)
+    return out
 
 
 def check(stage_path, binding, old_world=None, bundle_root_attrs=None):
@@ -494,6 +521,15 @@ def check(stage_path, binding, old_world=None, bundle_root_attrs=None):
     for b in BOARD2:
         if st.GetPrimAtPath(f"/World/{b}").IsValid():
             problems.append(f"Board 2 prim /World/{b} still on the stage")
+    from pxr import UsdPhysics, UsdShade
+
+    top = st.GetPrimAtPath(TABLE_TOP)
+    bound = str(UsdShade.MaterialBindingAPI(top).GetDirectBinding(materialPurpose="physics").GetMaterialPath()) if top else ""
+    mat = st.GetPrimAtPath(TABLE_MATERIAL)
+    fr = UsdPhysics.MaterialAPI(mat).GetStaticFrictionAttr().Get() if mat and mat.HasAPI(UsdPhysics.MaterialAPI) else None
+    report["table_material"] = {"bound": bound, "static_friction": fr}
+    if bound != TABLE_MATERIAL or fr is None or abs(fr - TABLE_FRICTION["static"]) > 1e-6:
+        problems.append(f"tabletop {TABLE_TOP} has no {TABLE_MATERIAL} physics binding (run --cell-physics)")
     targets = st.GetPrimAtPath(TF_NODE).GetRelationship("inputs:targetPrims").GetTargets()
     for t in targets:
         if any(str(t).startswith(f"/World/{b}") for b in BOARD2):

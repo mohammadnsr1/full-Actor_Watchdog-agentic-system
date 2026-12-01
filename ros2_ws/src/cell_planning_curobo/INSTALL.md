@@ -53,9 +53,10 @@ or export `CELL_CUROBO_PYTHON=~/.venvs/curobo/bin/python`.
 - Arm collision spheres come from `config/robot/ur5e.xrdf` (34 spheres over
   `base_link` through `tcp`), converted at start with cuRobo's
   `convert_xrdf_to_curobo`.
-- RG2 spheres: fill `config/robot/rg2_collision_spheres.yaml`. The file
-  explains two ways to generate them. The backend refuses to start while any
-  RG2 link has no spheres.
+- RG2 spheres: `config/robot/rg2_collision_spheres.yaml`, fitted from the RG2
+  collision meshes by `ros2_ws/.venv/bin/python tools/fit_rg2_spheres.py`
+  (2026-11-30: 122 spheres, every surface sample covered, 1 mm margin). The
+  backend refuses to start while any RG2 link has no spheres.
 - The URDF is `ros2_ws/src/robot_description/urdf/ur5e_ros.urdf`. Meshes are
   not loaded (collision is sphere-based), so `package://` URIs are fine.
 

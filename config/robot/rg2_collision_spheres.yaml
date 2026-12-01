@@ -1,24 +1,139 @@
 # RG2 collision spheres for the cuRobo backend, merged on top of the UR5e arm
 # spheres in ur5e.xrdf (which stops at the `tcp` link).
 #
-# TODO(mohammad): fill the spheres. Two ways to generate them:
-#   1. Isaac Sim: Window > Isaac Utils > Robot Description Editor (the tool
-#      that produced ur5e.xrdf). Load the URDF that includes the RG2
-#      (ros2_ws/src/robot_description/urdf/ur5e_ros.urdf) and export; copy the
-#      entries for the onrobot_rg2_* links into the `spheres:` map below.
-#   2. cuRobo: `python -m curobo.util.usd_helper` / the collision sphere
-#      generator example in the cuRobo repo (examples/robot_sphere_fit.py at
-#      v0.7.8), pointed at the RG2 meshes in
-#      ros2_ws/src/onrobot_rg_description/meshes.
-# Until filled, the cuRobo backend refuses to start with a clear error rather
-# than planning with an unmodelled gripper.
+# Written by tools/fit_rg2_spheres.py from the RG2 collision meshes
+# (ros2_ws/src/onrobot_rg_description/meshes/rg2/collision/, link frame = mesh frame:
+# every collision origin in ur5e_ros.urdf is zero). The spheres cover every surface
+# sample of the mesh with a 1 mm margin; rerun the tool rather than editing.
 #
 # Format: link name -> list of {center: [x, y, z] (m, in the link frame), radius: m}
 spheres:
-  onrobot_rg2_base_link: []
-  onrobot_rg2_left_outer_knuckle: []
-  onrobot_rg2_left_inner_knuckle: []
-  onrobot_rg2_left_inner_finger: []
-  onrobot_rg2_right_outer_knuckle: []
-  onrobot_rg2_right_inner_knuckle: []
-  onrobot_rg2_right_inner_finger: []
+  onrobot_rg2_base_link:
+    - {center: [-0.01572, -2e-05, 0.06604], radius: 0.02611}
+    - {center: [0.01272, -0.01705, 0.06787], radius: 0.02779}
+    - {center: [0.01739, 0.01475, 0.04763], radius: 0.02734}
+    - {center: [-0.02099, 0.00042, 0.01414], radius: 0.02979}
+    - {center: [-0.01136, -0.01939, 0.08428], radius: 0.02734}
+    - {center: [0.00078, 0.01682, 0.12551], radius: 0.02935}
+    - {center: [0.00376, -0.00961, 0.13474], radius: 0.02933}
+    - {center: [-0.00757, 0.02572, 0.06424], radius: 0.02846}
+    - {center: [-0.01095, 0.01659, 0.09791], radius: 0.02711}
+    - {center: [0.01374, 0.01591, 0.08554], radius: 0.02921}
+    - {center: [0.01412, -0.01852, 0.03833], radius: 0.02718}
+    - {center: [-0.002, -0.02268, 0.01353], radius: 0.02834}
+    - {center: [-0.01518, -0.02038, 0.04402], radius: 0.02714}
+    - {center: [0.00248, 0.02301, 0.0165], radius: 0.02949}
+    - {center: [0.02223, -2e-05, 0.01503], radius: 0.02927}
+    - {center: [0.01158, -0.01293, 0.10122], radius: 0.02865}
+    - {center: [-0.01628, 0.01574, 0.03791], radius: 0.02672}
+    - {center: [-0.01023, -0.01673, 0.11538], radius: 0.02789}
+  onrobot_rg2_left_outer_knuckle:
+    - {center: [0.00475, -0.02806, 0.02752], radius: 0.01099}
+    - {center: [0.00454, -0.02385, 0.01553], radius: 0.01092}
+    - {center: [-0.00544, 0.00102, 0.00793], radius: 0.01147}
+    - {center: [0.00402, 0.00532, -0.00132], radius: 0.01075}
+    - {center: [0.00487, -0.00541, -0.00643], radius: 0.01098}
+    - {center: [-0.00536, -0.00902, 0.01641], radius: 0.01079}
+    - {center: [-0.00512, -0.03055, 0.02762], radius: 0.01134}
+    - {center: [0.00483, -0.0082, 0.01481], radius: 0.01064}
+    - {center: [-0.00497, -0.00669, -0.00607], radius: 0.01092}
+    - {center: [0.00464, -0.01632, 0.02215], radius: 0.01038}
+    - {center: [-0.00501, -0.01996, 0.02498], radius: 0.01066}
+    - {center: [-0.00505, 0.00385, -0.00367], radius: 0.01147}
+    - {center: [-0.00551, -0.02187, 0.0139], radius: 0.01184}
+    - {center: [0.00475, 0.00017, 0.00776], radius: 0.01076}
+    - {center: [-0.00533, -0.03737, 0.03667], radius: 0.01092}
+    - {center: [-0.00552, -0.01309, 0.00406], radius: 0.01057}
+    - {center: [0.00479, -0.01432, 0.00428], radius: 0.01102}
+    - {center: [0.0048, -0.03742, 0.03604], radius: 0.01107}
+  onrobot_rg2_left_inner_knuckle:
+    - {center: [0.00682, -0.00159, 0.00169], radius: 0.01146}
+    - {center: [0.00557, -0.0195, 0.01955], radius: 0.01075}
+    - {center: [-0.00597, -0.03581, 0.03477], radius: 0.01168}
+    - {center: [-0.00854, -0.00136, 0.00145], radius: 0.01178}
+    - {center: [0.00526, -0.02862, 0.02816], radius: 0.01064}
+    - {center: [-0.00751, -0.01573, 0.01583], radius: 0.01189}
+    - {center: [-0.00502, -0.00813, 0.00831], radius: 0.01194}
+    - {center: [0.00739, -0.01074, 0.01078], radius: 0.01119}
+    - {center: [0.00439, -0.03801, 0.03697], radius: 0.01111}
+    - {center: [-0.00634, -0.02519, 0.0251], radius: 0.01085}
+  onrobot_rg2_left_inner_finger:
+    - {center: [-0.00689, 0.00459, 0.01408], radius: 0.00859}
+    - {center: [-0.00515, 0.01491, 0.046], radius: 0.0089}
+    - {center: [0.00189, 0.00982, 0.04588], radius: 0.00863}
+    - {center: [-0.00593, 0.01542, 0.03573], radius: 0.00877}
+    - {center: [0.0041, -6e-05, 8e-05], radius: 0.008}
+    - {center: [0.0037, 0.00894, 0.03616], radius: 0.0086}
+    - {center: [0.00435, 0.0052, 0.02129], radius: 0.00779}
+    - {center: [-0.00532, 0.01507, 0.02616], radius: 0.00846}
+    - {center: [0.00124, 0.00196, 0.01533], radius: 0.00845}
+    - {center: [-0.00457, 0.00535, 0.02374], radius: 0.0086}
+    - {center: [-0.00478, 0.00799, 0.03145], radius: 0.00833}
+    - {center: [0.00463, 0.01545, 0.03918], radius: 0.00857}
+    - {center: [6e-05, -0.0, 0.00788], radius: 0.0083}
+    - {center: [-0.00479, 0.00938, 0.04013], radius: 0.0083}
+    - {center: [-0.00612, 0.00388, 0.00614], radius: 0.0086}
+    - {center: [-0.00599, 0.01201, 0.01871], radius: 0.00859}
+    - {center: [-0.00411, -0.00017, -0.00034], radius: 0.00869}
+    - {center: [0.00659, 0.00748, 0.01368], radius: 0.00817}
+    - {center: [0.00475, 0.00751, 0.02814], radius: 0.00813}
+    - {center: [0.00514, 0.00429, 0.0062], radius: 0.00873}
+    - {center: [-0.00086, 0.00945, 0.01215], radius: 0.00853}
+    - {center: [0.00335, 0.01585, 0.04782], radius: 0.0087}
+    - {center: [0.00446, 0.01552, 0.02962], radius: 0.00869}
+    - {center: [0.00481, 0.0134, 0.02084], radius: 0.00862}
+  onrobot_rg2_right_outer_knuckle:
+    - {center: [0.00475, -0.02806, 0.02752], radius: 0.01099}
+    - {center: [0.00454, -0.02385, 0.01553], radius: 0.01092}
+    - {center: [-0.00544, 0.00102, 0.00793], radius: 0.01147}
+    - {center: [0.00402, 0.00532, -0.00132], radius: 0.01075}
+    - {center: [0.00487, -0.00541, -0.00643], radius: 0.01098}
+    - {center: [-0.00536, -0.00902, 0.01641], radius: 0.01079}
+    - {center: [-0.00512, -0.03055, 0.02762], radius: 0.01134}
+    - {center: [0.00483, -0.0082, 0.01481], radius: 0.01064}
+    - {center: [-0.00497, -0.00669, -0.00607], radius: 0.01092}
+    - {center: [0.00464, -0.01632, 0.02215], radius: 0.01038}
+    - {center: [-0.00501, -0.01996, 0.02498], radius: 0.01066}
+    - {center: [-0.00505, 0.00385, -0.00367], radius: 0.01147}
+    - {center: [-0.00551, -0.02187, 0.0139], radius: 0.01184}
+    - {center: [0.00475, 0.00017, 0.00776], radius: 0.01076}
+    - {center: [-0.00533, -0.03737, 0.03667], radius: 0.01092}
+    - {center: [-0.00552, -0.01309, 0.00406], radius: 0.01057}
+    - {center: [0.00479, -0.01432, 0.00428], radius: 0.01102}
+    - {center: [0.0048, -0.03742, 0.03604], radius: 0.01107}
+  onrobot_rg2_right_inner_knuckle:
+    - {center: [0.00682, -0.00159, 0.00169], radius: 0.01146}
+    - {center: [0.00557, -0.0195, 0.01955], radius: 0.01075}
+    - {center: [-0.00597, -0.03581, 0.03477], radius: 0.01168}
+    - {center: [-0.00854, -0.00136, 0.00145], radius: 0.01178}
+    - {center: [0.00526, -0.02862, 0.02816], radius: 0.01064}
+    - {center: [-0.00751, -0.01573, 0.01583], radius: 0.01189}
+    - {center: [-0.00502, -0.00813, 0.00831], radius: 0.01194}
+    - {center: [0.00739, -0.01074, 0.01078], radius: 0.01119}
+    - {center: [0.00439, -0.03801, 0.03697], radius: 0.01111}
+    - {center: [-0.00634, -0.02519, 0.0251], radius: 0.01085}
+  onrobot_rg2_right_inner_finger:
+    - {center: [-0.00689, 0.00459, 0.01408], radius: 0.00859}
+    - {center: [-0.00515, 0.01491, 0.046], radius: 0.0089}
+    - {center: [0.00189, 0.00982, 0.04588], radius: 0.00863}
+    - {center: [-0.00593, 0.01542, 0.03573], radius: 0.00877}
+    - {center: [0.0041, -6e-05, 8e-05], radius: 0.008}
+    - {center: [0.0037, 0.00894, 0.03616], radius: 0.0086}
+    - {center: [0.00435, 0.0052, 0.02129], radius: 0.00779}
+    - {center: [-0.00532, 0.01507, 0.02616], radius: 0.00846}
+    - {center: [0.00124, 0.00196, 0.01533], radius: 0.00845}
+    - {center: [-0.00457, 0.00535, 0.02374], radius: 0.0086}
+    - {center: [-0.00478, 0.00799, 0.03145], radius: 0.00833}
+    - {center: [0.00463, 0.01545, 0.03918], radius: 0.00857}
+    - {center: [6e-05, -0.0, 0.00788], radius: 0.0083}
+    - {center: [-0.00479, 0.00938, 0.04013], radius: 0.0083}
+    - {center: [-0.00612, 0.00388, 0.00614], radius: 0.0086}
+    - {center: [-0.00599, 0.01201, 0.01871], radius: 0.00859}
+    - {center: [-0.00411, -0.00017, -0.00034], radius: 0.00869}
+    - {center: [0.00659, 0.00748, 0.01368], radius: 0.00817}
+    - {center: [0.00475, 0.00751, 0.02814], radius: 0.00813}
+    - {center: [0.00514, 0.00429, 0.0062], radius: 0.00873}
+    - {center: [-0.00086, 0.00945, 0.01215], radius: 0.00853}
+    - {center: [0.00335, 0.01585, 0.04782], radius: 0.0087}
+    - {center: [0.00446, 0.01552, 0.02962], radius: 0.00869}
+    - {center: [0.00481, 0.0134, 0.02084], radius: 0.00862}

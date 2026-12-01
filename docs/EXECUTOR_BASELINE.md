@@ -142,10 +142,11 @@ robot, RG2 and controllers, so none of their robot, environment or asset files):
     (task file, tuned on the old frames).
   - The labmate's resolver composes part-graph features (STEP frame) with
     occurrence placements (centroid frame), which reads as 16.7 mm off for Body1
-    features; to verify before the prompts point the agent at `frame()`/`locate()`.
-  - Physics: the table has no physics material here (0.8/0.6 in theirs), so
-    part-on-table friction is about 0.65 (was 1.0 with our old 1.0/1.0 max
-    material). Pads stay 1.0 (max wins). (base1 kinematic and speculative CCD:
+    features. Closed 2026-11-30: the resolver is not staged for the executor agent,
+    and its `assembly-graph.md` states the STEP-to-object-frame rule.
+  - Physics: the table had no physics material here (0.8/0.6 in theirs), so
+    part-on-table friction was about 0.65. Closed 2026-11-30: the tabletop collider
+    carries 0.8/0.6 (`build_fmb1_stage.py --cell-physics`). Pads stay 1.0 (max wins). (base1 kinematic and speculative CCD:
     settled below.)
 - **fmb1-given-s0 (first episode on the fmb1 stage, 2026-11-24): 0/4, then fixed
   offline.** The old stage's `m7-given-s0` placed 3/4 with the same plan. From the

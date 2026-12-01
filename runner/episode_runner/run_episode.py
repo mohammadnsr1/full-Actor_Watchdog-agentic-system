@@ -465,15 +465,26 @@ def main(argv: list[str] | None = None) -> int:
         manifest["inputs"]["placements"] = file_record(REPO / "config" / "placements" / f"{args.assembly}.yaml", REPO)
         derive_into(before, placements)
 
-        # A plan-free task must not see where parts go: no placement frame may
-        # be visible on the executor's pose topic (camera1).
+        # Only a plan-given task (one with steps) reads the seat frames on camera1. Plan-free
+        # and executor-baseline tasks (task_data/, droidstack.task) must not see them there
+        # (Mohammad, 2026-11-30): Isaac stops publishing them, and the check below proves it.
         task_doc = yaml.safe_load(task_path.read_text()) or {}
-        # Executor-baseline tasks (task_data/, the labmate's droidstack.task schema) carry the
-        # assembly graph's seats by design; only the M7 plan-free task hides where parts go.
         baseline_task = str(task_doc.get("schema", "")).startswith("droidstack.task")
         task_ref = str(task_doc["task_id"]) if baseline_task else str(task_path)
         task_data_env = {"CELL_TASK_DATA": str(task_path.parents[2])} if baseline_task else {}
-        if not task_doc.get("steps") and not baseline_task:
+        plan_given = bool(task_doc.get("steps")) and not baseline_task
+        if hasattr(rn.backends.scene, "placement_frames"):          # sim: Isaac's TF publisher
+            pf = rn.backends.scene.placement_frames(publish=plan_given)
+            verdict["placement_frames"] = {"publish": plan_given, "ok": pf.ok, "detail": pf.detail,
+                                           "published": pf.data.get("published"), "hidden": pf.data.get("hidden")}
+            log(f"placement frames {'on' if plan_given else 'off'} ({'ok' if pf.ok else pf.detail})",
+                event="placement_frames", **verdict["placement_frames"])
+            if not pf.ok:
+                verdict.update(reason=f"could not set the placement frames on Isaac's TF: {pf.detail}")
+                return 2
+            if not plan_given:
+                time.sleep(2.5)       # the last published seat frames age out of camera1 (max_age 2 s)
+        if not plan_given:
             stage(verdict, "placement_leak_check")
             frames = [str(spec.get("placement_frame")) for spec in ((requirements.get("acceptance") or {}).get("parts") or {}).values() if spec]
             deadline = time.monotonic() + 3.0

@@ -398,8 +398,10 @@ objects:
       grasp:
         force_threshold_n: 10.0
       tolerances:
-        position_m: 0.01
-        orientation_deg: 10.0
+        # 2026-11-30 (Mohammad): 2 mm / 5 deg for every fmb1 part (was 10-20 mm / 10 deg). Not 1 mm:
+        # the slots give +-1.4 mm of play, and a part set exactly on its seat settles 1.7 mm off.
+        position_m: 0.002
+        orientation_deg: 5.0
         lift_height_min_m: 0.05
         disturbance_tolerance_m: 0.02
         grasp_width_tolerance_m: 0.005   # tightened 2026-11-17 from 0.02 (passed a fully closed gripper); matches the executor band
@@ -430,8 +432,10 @@ objects:
       grasp:
         force_threshold_n: 10.0
       tolerances:
-        position_m: 0.02
-        orientation_deg: 10.0
+        # 2026-11-30 (Mohammad): 2 mm / 5 deg for every fmb1 part (was 10-20 mm / 10 deg). Not 1 mm:
+        # the slots give +-1.4 mm of play, and a part set exactly on its seat settles 1.7 mm off.
+        position_m: 0.002
+        orientation_deg: 5.0
         lift_height_min_m: 0.05
         disturbance_tolerance_m: 0.02
         grasp_width_tolerance_m: 0.005   # tightened 2026-11-17 from 0.02 (passed a fully closed gripper); matches the executor band
@@ -462,8 +466,10 @@ objects:
       grasp:
         force_threshold_n: 5.0
       tolerances:
-        position_m: 0.012
-        orientation_deg: 10.0
+        # 2026-11-30 (Mohammad): 2 mm / 5 deg for every fmb1 part (was 10-20 mm / 10 deg). Not 1 mm:
+        # the slots give +-1.4 mm of play, and a part set exactly on its seat settles 1.7 mm off.
+        position_m: 0.002
+        orientation_deg: 5.0
         lift_height_min_m: 0.05
         disturbance_tolerance_m: 0.02
         grasp_width_tolerance_m: 0.005   # tightened 2026-11-17 from 0.02 (passed a fully closed gripper); matches the executor band
@@ -494,8 +500,10 @@ objects:
       grasp:
         force_threshold_n: 3.0
       tolerances:
-        position_m: 0.015
-        orientation_deg: 10.0
+        # 2026-11-30 (Mohammad): 2 mm / 5 deg for every fmb1 part (was 10-20 mm / 10 deg). Not 1 mm:
+        # the slots give +-1.4 mm of play, and a part set exactly on its seat settles 1.7 mm off.
+        position_m: 0.002
+        orientation_deg: 5.0
         lift_height_min_m: 0.05
         disturbance_tolerance_m: 0.02
         grasp_width_tolerance_m: 0.005   # tightened 2026-11-17 from 0.02 (passed a fully closed gripper); matches the executor band

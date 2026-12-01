@@ -55,8 +55,23 @@ mkdir -p "$session_dir" "$record_dir"
 cp -rL "$template" "$session_dir/planner"
 rm -rf "$session_dir/planner/__pycache__" "$session_dir/planner/.pytest_cache"
 
-MODEL="${MODEL:-$(python3 -c "import json; print(json.load(open('$settings')).get('model',''))")}"
-EFFORT="${EFFORT:-$(python3 -c "import json; print(json.load(open('$settings')).get('effortLevel','medium'))")}"
+# The session's settings: the condition's file plus read denies on every OTHER session of the
+# same condition (a deny on the condition's folder would cover the agent's own planner too).
+python3 - "$settings" "$record_dir/settings.json" "executor/workspace/$condition" "$session" <<'PYEOF'
+import json, sys
+from pathlib import Path
+src, dst, folder, own = sys.argv[1:5]
+s = json.load(open(src))
+others = sorted(p.name for p in Path(folder).iterdir() if p.is_dir() and p.name != own)
+s["permissions"]["deny"] += [f"{tool}(./{folder}/{name}/**)" for name in others for tool in ("Read", "Grep", "Glob")]
+s["_sessions_comment"] = f"written by runner/run_authoring.sh from {src}: denies the {len(others)} other {Path(folder).name} session(s)"
+json.dump(s, open(dst, "w"), indent=2)
+PYEOF
+settings_base="$settings"
+settings="$record_dir/settings.json"
+
+MODEL="${MODEL:-$(python3 -c "import json; print(json.load(open('$settings_base')).get('model',''))")}"
+EFFORT="${EFFORT:-$(python3 -c "import json; print(json.load(open('$settings_base')).get('effortLevel','medium'))")}"
 FEEDBACK="${AUTHORING_FEEDBACK:-$(python3 -c "import yaml; print(yaml.safe_load(open('config/cell.yaml')).get('executor_feedback','watchdog'))")}"
 
 python3 - "$record_dir" "$platform" "$condition" "$task" "$template" "$settings" "$MODEL" "$EFFORT" "$FEEDBACK" <<'PYEOF'

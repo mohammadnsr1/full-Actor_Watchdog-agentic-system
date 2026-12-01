@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from cell_physical_events.detectors import EffortDetector, MotionDetector, PartDetector, PoseSample
+from cell_physical_events.detectors import EffortDetector, MotionDetector, PartDetector, PoseSample, with_interchangeable_seats
 
 S = 1_000_000_000
 
@@ -90,3 +90,12 @@ def test_pad_contact_reports_become_contact_events():
     assert (ev.kind, ev.scene_ids, ev.source, ev.value) == ("contact_made", ["left", "u_brown"], "contact_report", 0.12)
     assert contact_event("lost", "right", "/World/base1", 0.0, False, known, 6).kind == "contact_lost"
     assert contact_event("persist", "right", "/World/base1", 0.0, False, known, 7) is None
+
+
+def test_interchangeable_parts_watch_each_others_seats():
+    parts = {"u_brown": {"placement": "u_brown_placement"}, "u_orange": {"placement": "u_orange_placement"},
+             "line_green": {"placement": "line_green_placement"}}
+    out = with_interchangeable_seats(parts, [["u_brown", "u_orange"], ["absent", "line_green"]])
+    assert out["u_brown"] == {"placement": "u_brown_placement", "placement@u_orange": "u_orange_placement"}
+    assert out["u_orange"] == {"placement": "u_orange_placement", "placement@u_brown": "u_brown_placement"}
+    assert out["line_green"] == parts["line_green"] and parts["u_brown"] == {"placement": "u_brown_placement"}
