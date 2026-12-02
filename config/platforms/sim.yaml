@@ -42,6 +42,7 @@ topics:
   watchdog_notices: /cell/watchdog_notices # Milestone 5
   executor_facts: /cell/executor_facts     # Milestone 7
   pad_contacts: /cell/pad_contacts         # Milestone 6
+  robot_contacts: /cell/robot_contacts     # the arm or gripper body touching anything (cell_planner_msgs/PadContact: pad = the robot body)
   lab_events: /cell/lab_events             # EB3: lab verbs that change the world (std_msgs/String JSON)
   consultation_requests: /cell/consultation_requests   # EB7: executor -> WatchDog requests (std_msgs/String JSON), consult only
   gripper_width_true: /gripper_width_true  # RG2 controller's true finger gap (sim only)
@@ -129,6 +130,23 @@ scene:
   robot_prim: /World/ur5e/root_joint
   tcp_prim: /World/ur5e/tcp
   intruder_root: /World/WatchdogIntruders
+  # robot_contact (2026-12-02): these robot bodies touching anything outside robot_root are
+  # reported on topics.robot_contacts, then as robot_contact physical events. Left out: the
+  # robot's base_link (bolted to the table), the RG2's fixed `world` body, and the inner
+  # fingers (the pads: contact_pads below).
+  robot_root: /World/ur5e
+  contact_robot_bodies:
+    - /World/ur5e/shoulder_link
+    - /World/ur5e/upper_arm_link
+    - /World/ur5e/forearm_link
+    - /World/ur5e/wrist_1_link
+    - /World/ur5e/wrist_2_link
+    - /World/ur5e/wrist_3_link
+    - /World/ur5e/Rg2_mn/onrobot_rg2/base_link
+    - /World/ur5e/Rg2_mn/onrobot_rg2/left_outer_knuckle
+    - /World/ur5e/Rg2_mn/onrobot_rg2/left_inner_knuckle
+    - /World/ur5e/Rg2_mn/onrobot_rg2/right_outer_knuckle
+    - /World/ur5e/Rg2_mn/onrobot_rg2/right_inner_knuckle
   # PhysX contact reports attach to rigid bodies (the finger links, whose
   # collider is the whole finger); surface_frame is the Xform on the pad
   # surface used to tell a pad touch from a touch elsewhere on the finger.
@@ -169,6 +187,7 @@ signals:
   gripper_width:   {status: available, source: ground_truth}
   grip_detected:   {status: proxy,     source: guarded_move_stop_reason}
   pad_contacts:    {status: available, source: contact_report}  # cell_command_server contacts_enable + pad_contacts_relay
+  robot_contacts:  {status: available, source: contact_report}  # the same, scene.contact_robot_bodies
   part_poses:      {status: available, source: ground_truth}     # follows poses.source
   robot_tf:        {status: available, source: robot_state_publisher}
   sim_time:        {status: available, source: clock}

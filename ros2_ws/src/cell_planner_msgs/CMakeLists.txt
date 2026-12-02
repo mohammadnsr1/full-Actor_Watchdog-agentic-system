@@ -23,6 +23,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "srv/AddCollisionObject.srv"
   "srv/RemoveCollisionObject.srv"
   "srv/SyncCollisionObjects.srv"
+  "srv/AttachObject.srv"
   DEPENDENCIES builtin_interfaces geometry_msgs sensor_msgs trajectory_msgs moveit_msgs
 )
 

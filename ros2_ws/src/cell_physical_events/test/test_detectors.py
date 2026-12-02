@@ -99,3 +99,17 @@ def test_interchangeable_parts_watch_each_others_seats():
     assert out["u_brown"] == {"placement": "u_brown_placement", "placement@u_orange": "u_orange_placement"}
     assert out["u_orange"] == {"placement": "u_orange_placement", "placement@u_brown": "u_brown_placement"}
     assert out["line_green"] == parts["line_green"] and parts["u_brown"] == {"placement": "u_brown_placement"}
+
+
+def test_robot_link_names_and_contact_events():
+    from cell_physical_events.detectors import robot_contact_event, robot_link_name
+
+    assert robot_link_name("/World/ur5e/wrist_3_link") == "wrist_3_link"
+    assert robot_link_name("/World/ur5e/Rg2_mn/onrobot_rg2/left_outer_knuckle") == "onrobot_rg2_left_outer_knuckle"
+    assert robot_link_name("/World/ur5e/Rg2_mn/onrobot_rg2/base_link") == "onrobot_rg2_base_link"
+    known = {"u_brown", "base1"}
+    ev = robot_contact_event("found", "/World/ur5e/forearm_link", "/World/u_brown/mesh/collider", 0.3, known, 5)
+    assert ev.kind == "robot_contact" and ev.scene_ids == ["forearm_link", "u_brown"] and ev.source == "contact_report"
+    end = robot_contact_event("lost", "/World/ur5e/forearm_link", "/World/u_brown/mesh/collider", 0.3, known, 6)
+    assert end.kind == "robot_contact_ended"
+    assert robot_contact_event("persist", "/World/ur5e/forearm_link", "/World/x", 0.0, known, 7) is None

@@ -6,6 +6,11 @@ a PlanningReport (backend, planning_time_s, failure_code, wall_time_iso).
 
 Service names are <namespace>/<name>; the namespace comes from
 config/cell.yaml planner.service_namespace (default /cell/planning).
+
+Every backend call runs under `self.lock`, one at a time: the planners (cuRobo's MotionGen
+is not thread-safe), attach/detach, resets and the world tracker's syncs must not interleave
+(an allowed object switched off for one request must not come back mid-plan). The world
+tracker only tries the lock and skips a tick when a call is running.
 """
 
 from __future__ import annotations
@@ -13,6 +18,7 @@ from __future__ import annotations
 from std_srvs.srv import Trigger  # noqa: E402
 
 import logging
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -20,6 +26,7 @@ from typing import Any, Callable
 from cell_planner_msgs.msg import PlanningReport
 from cell_planner_msgs.srv import (
     AddCollisionObject,
+    AttachObject,
     CheckTrajectory,
     PlanCartesian,
     PlanToJoints,
@@ -49,6 +56,7 @@ SERVICE_NAMES = (
     "remove_collision_object",
     "sync_collision_objects",
     "reset_world",
+    "attach_object",
 )
 
 
@@ -81,6 +89,7 @@ class PlanningServiceServer:
         self.namespace = namespace.rstrip("/") or DEFAULT_SERVICE_NAMESPACE
         self.log = logger or logging.getLogger(__name__)
         self._services: list[Any] = []
+        self.lock = threading.RLock()
         kw = {"callback_group": callback_group} if callback_group is not None else {}
         table: list[tuple[str, Any, Callable[[Any, Any], Any]]] = [
             ("plan_to_pose", PlanToPose, self._on_plan_to_pose),
@@ -91,6 +100,7 @@ class PlanningServiceServer:
             ("remove_collision_object", RemoveCollisionObject, self._on_remove_collision_object),
             ("sync_collision_objects", SyncCollisionObjects, self._on_sync_collision_objects),
             ("reset_world", Trigger, self._on_reset_world),
+            ("attach_object", AttachObject, self._on_attach_object),
         ]
         for name, srv_type, handler in table:
             self._services.append(
@@ -102,7 +112,8 @@ class PlanningServiceServer:
     def _run(self, response: Any, started: float, fn: Callable[[], Any]) -> Any | None:
         """Call fn; on PlanningFailure fill the report and return None."""
         try:
-            return fn()
+            with self.lock:
+                return fn()
         except PlanningFailure as exc:
             response.report = make_report(self.backend.name, started, exc.code, exc.reason)
             self.log.warning("%s: %s", exc.code, exc.reason)
@@ -131,6 +142,7 @@ class PlanningServiceServer:
             max_velocity_scaling=float(request.max_velocity_scaling),
             max_acceleration_scaling=float(request.max_acceleration_scaling),
             planner_id=request.planner_id,
+            allowed_collision_objects=_allowed(request),
         )
         result = self._run(response, started, lambda: self.backend.plan_to_pose(req))
         if result is not None:
@@ -153,6 +165,7 @@ class PlanningServiceServer:
             max_velocity_scaling=float(request.max_velocity_scaling),
             max_acceleration_scaling=float(request.max_acceleration_scaling),
             planner_id=request.planner_id,
+            allowed_collision_objects=_allowed(request),
         )
         result = self._run(response, started, lambda: self.backend.plan_to_joints(req))
         if result is not None:
@@ -175,6 +188,7 @@ class PlanningServiceServer:
             avoid_collisions=bool(request.avoid_collisions),
             max_velocity_scaling=float(request.max_velocity_scaling),
             max_acceleration_scaling=float(request.max_acceleration_scaling),
+            allowed_collision_objects=_allowed(request),
         )
         result = self._run(response, started, lambda: self.backend.plan_cartesian(req))
         if result is not None:
@@ -192,6 +206,7 @@ class PlanningServiceServer:
             planning_group=request.planning_group,
             trajectory=request.trajectory,
             check_resolution_rad=float(request.check_resolution_rad),
+            allowed_collision_objects=_allowed(request),
         )
         result = self._run(response, started, lambda: self.backend.check_trajectory(req))
         if result is not None:
@@ -228,13 +243,32 @@ class PlanningServiceServer:
         """std_srvs/Trigger: the planning world back to the cell's baseline (scene_reset.py).
         message carries what was detached, removed and kept, as JSON."""
         try:
-            result = self.backend.reset_world()
+            with self.lock:
+                result = self.backend.reset_world()
             response.success, response.message = bool(result.ok), str(result.message)
         except PlanningFailure as exc:
             response.success, response.message = False, f"{exc.code}: {exc.reason}" if hasattr(exc, "code") else str(exc)
         except Exception as exc:  # noqa: BLE001
             response.success, response.message = False, f"{type(exc).__name__}: {exc}"
         self.log.info("reset_world: %s %s", response.success, response.message[:300])
+        return response
+
+    def _on_attach_object(self, request: Any, response: Any) -> Any:
+        started = time.monotonic()
+        response.ok = False
+        oid = str(request.object_id)
+        if request.attach:
+            fn = lambda: self.backend.attach_object(oid, str(request.link_name))  # noqa: E731
+        else:
+            fn = lambda: self.backend.detach_object(oid)  # noqa: E731
+        result = self._run(response, started, fn)
+        if result is not None:
+            response.ok = bool(result.ok)
+            response.message = result.message
+            code = failure_codes.NONE if result.ok else failure_codes.WORLD_ERROR
+            response.report = make_report(self.backend.name, started, code, "" if result.ok else result.message)
+        self.log.info("%s %s: %s %s", "attach" if request.attach else "detach", oid, response.ok,
+                      getattr(response, "message", "")[:200])
         return response
 
     def _on_sync_collision_objects(self, request: Any, response: Any) -> Any:
@@ -252,3 +286,8 @@ class PlanningServiceServer:
             code = failure_codes.NONE if result.ok else failure_codes.WORLD_ERROR
             response.report = make_report(self.backend.name, started, code, "" if result.ok else result.message)
         return response
+
+
+def _allowed(request: Any) -> tuple[str, ...]:
+    """The request's allowed_collision_objects (absent in an older message build: none)."""
+    return tuple(str(o) for o in getattr(request, "allowed_collision_objects", []) if str(o))

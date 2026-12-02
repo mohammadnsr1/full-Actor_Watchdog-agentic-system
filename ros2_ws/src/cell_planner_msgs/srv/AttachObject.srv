@@ -1,0 +1,12 @@
+# Attach a planning-world object to the robot, or detach it.
+# Attached: it moves with the gripper, collides with the rest of the world, and is no longer an
+# obstacle itself. Detached: an obstacle again, at its pose then (the world tracker then follows
+# it). Planners attach after closing on a part and detach after opening; the world tracker does
+# both itself on part_lifted / part_released when a planner did not.
+string object_id
+bool attach          # true: attach; false: detach
+string link_name     # empty: the backend's end-effector link
+---
+bool ok
+string message
+PlanningReport report

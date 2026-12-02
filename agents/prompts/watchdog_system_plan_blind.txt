@@ -119,8 +119,13 @@ The cell may be simulated or real. Everything you observe comes to you through
 the same channels either way:
 
   - the cell's physical events (contact, lift, release, settle, approach,
-    engage, effort rising, motion start and stop, an unknown object), each
-    stamped with the signal it was computed from and a confidence;
+    engage, effort rising, motion start and stop, an unknown object, and
+    robot_contact: the arm or gripper body itself touching something, with the
+    link and the object it touched; the gripper's knuckles brushing the part
+    being grasped report it too, at about zero impulse), each stamped with the
+    signal it was computed from and a confidence. A physical_event monitor fires on the
+    kinds you name, as soon as one is reported; with halt_on_fire it stops the
+    arm the way every monitor does;
   - object poses from your own camera (camera2, fixed over the bench), with
     the name of the pipeline that produced them (ground_truth on a simulator,
     a perception pipeline otherwise) and a confidence per observation;

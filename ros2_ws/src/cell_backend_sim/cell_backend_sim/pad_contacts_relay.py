@@ -26,6 +26,9 @@ class PadContactsRelay(Node):
         self._Msg = PadContact
         self.client = CommandServerClient(str(self.platform.get_optional("scene", "host", default="127.0.0.1")), int(self.platform.get("scene", "port")), timeout_s=2.0)
         self.pub = self.create_publisher(PadContact, self.platform.topic("pad_contacts"), 50)
+        # robot_contact: the arm/gripper bodies' contacts (group "robot"), same message, own topic
+        robot_topic = str(self.platform.get_optional("topics", "robot_contacts", default="") or "")
+        self.robot_pub = self.create_publisher(PadContact, robot_topic, 50) if robot_topic else None
         self.last_seq = 0
         rate = float(self.platform.get("scene", "contacts_poll_hz"))
         # Started with the cell bringup, possibly before Isaac's command server
@@ -41,7 +44,8 @@ class PadContactsRelay(Node):
         resp = self.client.call("contacts_enable", enable=True)
         if resp.get("ok"):
             self.enabled, self.last_seq = True, 0
-            self.get_logger().info(f"contact reports enabled (pads {resp.get('pads')})")
+            self.get_logger().info(f"contact reports enabled (pads {resp.get('pads')}, robot bodies {resp.get('robot_bodies')}"
+                                   + (f", missing {resp.get('robot_bodies_missing')}" if resp.get("robot_bodies_missing") else "") + ")")
         else:
             self.get_logger().warning(f"waiting for the command server: contacts_enable: {resp.get('error')}", throttle_duration_sec=10.0)
         return self.enabled
@@ -52,6 +56,13 @@ class PadContactsRelay(Node):
         resp = self.client.call("contacts_poll", since_seq=self.last_seq)
         if not resp.get("ok"):
             self.get_logger().warning(f"contacts_poll: {resp.get('error')}; re-enabling", throttle_duration_sec=5.0)
+            self.enabled = False
+            return
+        if not resp.get("enabled") or int(resp.get("last_seq", 0) or 0) < self.last_seq:
+            # The command server restarted (re-run start script, Kit restart): contact reports
+            # are off there and its sequence starts again at 0.
+            self.get_logger().warning("contact reports off on the command server (restarted?); re-enabling",
+                                      throttle_duration_sec=5.0)
             self.enabled = False
             return
         for e in resp.get("events", []):
@@ -77,6 +88,10 @@ class PadContactsRelay(Node):
             d = e.get("distance_m")
             msg.distance_to_pad_frame_m = float(d) if d is not None else -1.0
             msg.on_pad_surface = bool(e.get("on_pad_surface", False))
+            if e.get("group") == "robot":
+                if self.robot_pub is not None:
+                    self.robot_pub.publish(msg)
+                continue
             self.pub.publish(msg)
 
 

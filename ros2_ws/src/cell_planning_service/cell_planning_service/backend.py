@@ -68,6 +68,7 @@ class PlanToPoseRequest:
     max_velocity_scaling: float
     max_acceleration_scaling: float
     planner_id: str
+    allowed_collision_objects: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,7 @@ class PlanToJointsRequest:
     max_velocity_scaling: float
     max_acceleration_scaling: float
     planner_id: str
+    allowed_collision_objects: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -95,6 +97,7 @@ class PlanCartesianRequest:
     avoid_collisions: bool
     max_velocity_scaling: float
     max_acceleration_scaling: float
+    allowed_collision_objects: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -102,6 +105,7 @@ class CheckTrajectoryRequest:
     planning_group: str
     trajectory: JointTrajectory
     check_resolution_rad: float
+    allowed_collision_objects: tuple[str, ...] = ()
 
 
 class PlanningBackend(ABC):
@@ -135,6 +139,23 @@ class PlanningBackend(ABC):
         """Back to the cell's baseline planning world: nothing attached, no collision objects but
         the bringup's own (planner.keep_world_objects). scene_reset.py; called per episode."""
         raise PlanningFailure(failure_codes.BACKEND_ERROR, f"{self.name} backend has no reset_world")
+
+    # -- attached objects and the live world (world_tracker.py) ---------------------------
+
+    def attach_object(self, object_id: str, link_name: str = "") -> WorldResult:
+        """The world object moves with the gripper from now on and is no longer an obstacle."""
+        raise PlanningFailure(failure_codes.BACKEND_ERROR, f"{self.name} backend cannot attach objects")
+
+    def detach_object(self, object_id: str) -> WorldResult:
+        """An attached object back in the world as an obstacle, at its pose now."""
+        raise PlanningFailure(failure_codes.BACKEND_ERROR, f"{self.name} backend cannot detach objects")
+
+    def attached_ids(self) -> set[str]:
+        return set()
+
+    def world_object_ids(self) -> set[str]:
+        """Ids of the collision objects in the planning world now (not the attached ones)."""
+        return set()
 
     def shutdown(self) -> None:  # optional
         return None

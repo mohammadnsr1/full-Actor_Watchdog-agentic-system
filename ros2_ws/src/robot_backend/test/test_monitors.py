@@ -134,3 +134,22 @@ def test_param_validation_errors_are_precise():
         EffortEventMonitor(
             {"joint_name": "finger_joint", "comparison": "eq", "threshold": 1.0},
         )
+
+
+def test_physical_event_monitor_fires_on_robot_contact():
+    import pytest
+
+    from robot_backend.watchdog.monitors import MONITOR_TYPES
+
+    cls = MONITOR_TYPES["physical_event"]
+    m = cls({"kinds": ["robot_contact"]})
+    assert m.evaluate({"kind": "motion_started", "scene_ids": []}) is None
+    assert m.evaluate({"kind": "robot_contact", "scene_ids": ["forearm_link", "base1"], "value": 0.4,
+                       "confidence": 1.0, "detail": "hit"}) == 0.4
+    assert "forearm_link" in m.last_detail
+    only_wrist = cls({"kinds": ["robot_contact"], "scene_ids": ["wrist_3_link"]})
+    assert only_wrist.evaluate({"kind": "robot_contact", "scene_ids": ["forearm_link", "base1"]}) is None
+    with pytest.raises(ValueError):
+        cls({"kinds": ["not_a_kind"]})
+    with pytest.raises(ValueError):
+        cls({"kinds": []})

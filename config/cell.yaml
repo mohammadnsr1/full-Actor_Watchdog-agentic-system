@@ -19,14 +19,48 @@ planner:
   # moveit | curobo. The launch file picks the executable from this.
   # Mohammad's answer (BUILD_PLAN q8): the accelerator's own planner first on
   # hardware, MoveIt as backup; the same on sim once cuRobo is installed.
+  # cuRobo is the default since 2026-12-02 (Mohammad): plan-given 4/4 on seeds 0-2 against
+  # MoveIt's 4/4, 0/4 (OMPL failed a pick near the base), 3/4. RViz follows this choice.
   backend: curobo
   # Empty = the platform's services.planning_namespace / topics.joint_states.
   service_namespace: ""
   joint_state_topic: ""
-  # Experimental depth-obstacle layer for the cuRobo backend. Off by default.
-  depth_obstacles: false
+  # Unknown obstacles from the scene depth camera into cuRobo's world (cell_planning_curobo/
+  # depth_obstacles.py; planner.curobo.depth). On since 2026-12-02 (Mohammad: a world that
+  # stays current). MoveIt ignores it.
+  depth_obstacles: true
   # reset_world (the planning service, per episode): every collision object goes but these,
   # which the bringup itself maintains (sim_moveit_bringup workspace_bounds_publisher).
+  # The live planning world (cell_planning_service/world_tracker.py, both backends): known
+  # objects (registry geometry) kept at their TF poses (Isaac ground truth in sim, pose estimates
+  # on hardware); a held part attached to the gripper (planners call <ns>/attach_object after
+  # closing; part_lifted / part_released do it when they did not). Plans name what they may
+  # touch in allowed_collision_objects. On for every run, study sessions included (Mohammad,
+  # 2026-12-02). objects: empty = whatever the first full sync gives geometry to.
+  world_tracking:
+    enabled: true
+    period_s: 0.2
+    position_m: 0.001
+    orientation_deg: 0.5
+    auto_attach: true
+    objects: []
+    # Fixed cell structure that rises above the table and is in no registry, as boxes in
+    # `frame` from the table top (z 0.005) up; read from the stage (Vention assembly bounds,
+    # 2026-12-02). Kept in the planning world like the floor (re-added after every reset), so
+    # the arm avoids them and the depth layer does not report them. The mount box stops 3 mm
+    # under the robot's base (z 0.086) so the base never reads as touching it.
+    static_objects:
+      - {id: robot_mount, frame: world, min: [0.093, -0.778, 0.005], max: [0.361, -0.510, 0.083]}
+      - {id: linear_rail, frame: world, min: [-0.662, -0.689, 0.005], max: [1.115, -0.599, 0.040]}
+      - {id: cable_chain, frame: world, min: [0.371, -0.779, 0.005], max: [0.959, -0.734, 0.077]}
+      - {id: rail_end, frame: world, min: [-0.658, -0.853, 0.005], max: [-0.572, -0.655, 0.039]}
+      - {id: rail_plate, frame: world, min: [0.273, -0.778, 0.005], max: [0.451, -0.735, 0.042]}
+  # The gripper links a held part may touch (MoveIt touch_links; cuRobo ignores the held part
+  # against the RG2 and its mount links itself, robot_config.add_attached_object_link).
+  attach_touch_links: [tcp, wrist_3_link, onrobot_rg2_base_link, onrobot_rg2_left_outer_knuckle,
+                       onrobot_rg2_left_inner_knuckle, onrobot_rg2_left_inner_finger,
+                       onrobot_rg2_right_outer_knuckle, onrobot_rg2_right_inner_knuckle,
+                       onrobot_rg2_right_inner_finger]
   keep_world_objects: [workspace_floor]
 
   moveit:
@@ -87,18 +121,32 @@ planner:
     check_resolution_rad: 0.01
     joint_limits_file: "ur5e_moveit_config:config/joint_limits.yaml"
     depth:
-      # Experimental. Only read when planner.depth_obstacles is true.
-      # Empty = camera2's depth and camera_info topics from config/cameras/<platform>.yaml
-      # and the platform's frames.world.
+      # Read when planner.depth_obstacles is true. Empty topics = camera2's depth and
+      # camera_info from config/cameras/<platform>.yaml.
       depth_topic: ""
       camera_info_topic: ""
       world_frame: ""
-      # TODO(mohammad): voxel size (m) and the box (m, in world_frame) the
-      # voxel world covers.
-      voxel_size_m: 0.0
-      bounds_min: [0.0, 0.0, 0.0]
-      bounds_max: [0.0, 0.0, 0.0]
-      max_depth_m: 0.0
+      # The voxel grid, in the PLANNING frame (base_link; on the sim cell it sits at
+      # 0.227/-0.647/0.086 m in world, no rotation). The table top is at z -0.081 here:
+      # the grid starts 1.1 cm above it, so the table never reads as an obstacle.
+      voxel_size_m: 0.02
+      bounds_min: [-0.6, -0.3, -0.07]
+      bounds_max: [0.9, 0.9, 0.7]
+      max_depth_m: 3.0
+      pixel_stride: 4               # every 4th pixel each way (640x360 -> 160x90 points)
+      process_hz: 5.0
+      robot_margin_m: 0.02          # points this close to the robot's spheres are the robot
+      known_margin_m: 0.01          # ... and this close to a known object's box, that object
+      hit: 1.0                      # per frame seen
+      miss: 0.5                     # per frame, every voxel
+      occupied_at: 2.5              # seen in ~3 frames (0.6 s at 5 Hz) before it counts
+      max_score: 5.0                # gone after ~10 frames (2 s) unseen
+      max_obstacles: 24
+      min_cluster_voxels: 2
+      # Never obstacles, in the planning frame: the robot's own base (it has no collision
+      # spheres: it is bolted down, robot_config.drop_fixed_mount), so the self-filter misses it.
+      exclude_boxes:
+        - {min: [-0.09, -0.09, -0.09], max: [0.09, 0.09, 0.12]}
 
 watchdog:
   # record_only | halt_enabled  (Milestone 5 reads this)

@@ -53,6 +53,10 @@ class Stop(Exception):
     pass
 
 
+# The fixture parts are inserted into (fmb_assembly_2: base1); an insert may touch it.
+FIXTURE = "base1"
+
+
 class Planner:
     def __init__(self, w: Worker, task: dict[str, Any], parts: dict[str, Any]) -> None:
         self.w, self.task, self.parts = w, task, parts
@@ -87,9 +91,13 @@ class Planner:
                 # physical quantities the WatchDog enforces with its own monitors;
                 # an authored planner may also honour them here.
 
-    def to_pose(self, label: str, pose: dict[str, Any], scaling: tuple[float, float], straight: bool = False) -> None:
+    def to_pose(self, label: str, pose: dict[str, Any], scaling: tuple[float, float], straight: bool = False,
+                allowed: tuple[str, ...] = ()) -> None:
+        """Free moves are planned against the live world (parts, base1, a held part attached);
+        `allowed` names what this motion may touch. Straight segments stay unchecked, as before."""
         vel, acc = scaling
-        self.move(label, (lambda: self.w.plan_straight(pose, vel, acc)) if straight else (lambda: self.w.plan_to_pose(pose, vel, acc)))
+        self.move(label, (lambda: self.w.plan_straight(pose, vel, acc, allowed=allowed)) if straight
+                  else (lambda: self.w.plan_to_pose(pose, vel, acc, allowed=allowed)))
         self.last_tcp = pose
 
     # -- steps ---------------------------------------------------------------------
@@ -105,7 +113,7 @@ class Planner:
         self.w.fact("intent", verb="grasp", part=part)
         self.w.open_gripper(part)
         self.to_pose(f"{step['step_id']}:pre_grasp", geo["pre_grasp_tcp"], scaling)
-        self.to_pose(f"{step['step_id']}:descend", geo["grasp_tcp"], scaling, straight=True)
+        self.to_pose(f"{step['step_id']}:descend", geo["grasp_tcp"], scaling, straight=True, allowed=(part,))
         res = self.w.grasp(part, T.guarded_target_width(geo["width_m"]), T.grasp_force(self.parts, part))
         width = res.final_width_m
         if not res.ok and res.stop_reason not in ("force_threshold", "effort_plateau"):
@@ -115,7 +123,8 @@ class Planner:
         self.held = part
         self.as_grasped.pop(part, None)
         self.w.fact("hold", part=part, detail=f"width={width:.4f}")
-        self.to_pose(f"{step['step_id']}:lift", geo["lift_tcp"], scaling, straight=True)
+        self.w.attach_part(part)
+        self.to_pose(f"{step['step_id']}:lift", geo["lift_tcp"], scaling, straight=True, allowed=(part,))
         self.w.fact("carry", part=part)
 
     def tcp_for_held(self, step: dict[str, Any], geo: dict[str, Any]) -> dict[str, Any]:
@@ -154,7 +163,8 @@ class Planner:
         geo = T.place_geometry(step, self.w.pose(frame))
         self.to_pose(f"{step['step_id']}:hover", T.hover_pose(self.tcp_for_held(step, geo), step), scaling)
         geo = T.place_geometry(step, self.w.pose(frame))       # re-read: the frame may have moved
-        self.to_pose(f"{step['step_id']}:approach", self.tcp_for_held(step, geo), scaling, straight=True)
+        self.to_pose(f"{step['step_id']}:approach", self.tcp_for_held(step, geo), scaling, straight=True,
+                     allowed=(part, FIXTURE))
 
     def place(self, step: dict[str, Any]) -> None:
         part, frame = str(step["object_id"]), str(step["target_frame"])
@@ -164,14 +174,15 @@ class Planner:
         scaling = T.motion_scaling(step, DEFAULT_SCALING)
         self.w.fact("intent", verb="insert", part=part, feature=frame)
         tcp = self.tcp_for_held(step, geo)
-        self.to_pose(f"{step['step_id']}:insert", tcp, scaling, straight=True)
+        self.to_pose(f"{step['step_id']}:insert", tcp, scaling, straight=True, allowed=(part, FIXTURE))
         self.w.fact("intent", verb="release", part=part, feature=frame)
         self.w.open_gripper(part)
         self.w.fact("release", part=part, feature=frame)
         self.held = None
+        self.w.detach_part(part)
         pick = T.pick_step_for(self.task, part) or {}
         retreat = T.retreat_pose(tcp, float(pick.get("approach_distance_m", T.DEFAULT_APPROACH_M)))
-        self.to_pose(f"{step['step_id']}:retreat", retreat, scaling, straight=True)
+        self.to_pose(f"{step['step_id']}:retreat", retreat, scaling, straight=True, allowed=(part, FIXTURE))
 
     def run(self) -> dict[str, Any]:
         self.w.fact("intent", verb="move_to_safe_pose")

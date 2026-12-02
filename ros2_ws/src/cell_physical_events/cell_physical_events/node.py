@@ -32,6 +32,7 @@ from cell_platform_interfaces.signals import status_of
 from cell_platform_interfaces.timebase import wall_ns, wall_time_iso
 from cell_platform_interfaces.topic_poses import TopicPoseSource
 from cell_physical_events.detectors import (EffortDetector, MotionDetector, PartDetector, PoseSample, contact_event,
+                                            robot_contact_event,
                                             with_interchangeable_seats)
 
 
@@ -91,6 +92,13 @@ class PhysicalEventsNode(Node):
             from cell_planner_msgs.msg import PadContact
 
             self._contacts_sub = self.create_subscription(PadContact, self.platform.topic("pad_contacts"), self._on_pad_contact, 50)
+        if status_of(self.platform, "robot_contacts") == "available":
+            from cell_planner_msgs.msg import PadContact
+
+            self._robot_contacts_sub = self.create_subscription(PadContact, self.platform.topic("robot_contacts"),
+                                                                self._on_robot_contact, 50)
+        else:
+            self.get_logger().warning("detector disabled: robot_contacts not available on this platform: robot_contact off")
 
         from cell_platform_interfaces.placements import load_placements
 
@@ -146,6 +154,11 @@ class PhysicalEventsNode(Node):
 
     def _on_pad_contact(self, msg: Any) -> None:
         ev = contact_event(msg.event, msg.pad, msg.body, float(msg.impulse), bool(msg.on_pad_surface), self._known_ids, wall_ns())
+        if ev is not None:
+            self._publish(ev)
+
+    def _on_robot_contact(self, msg: Any) -> None:
+        ev = robot_contact_event(msg.event, msg.pad, msg.body, float(msg.impulse), self._known_ids, wall_ns())
         if ev is not None:
             self._publish(ev)
 

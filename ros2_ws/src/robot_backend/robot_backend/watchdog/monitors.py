@@ -460,11 +460,71 @@ class EffortEventMonitor(MonitorPrimitive):
         return None
 
 
+class PhysicalEventMonitor(MonitorPrimitive):
+    """Fires on a physical event of the given kinds (e.g. robot_contact: the arm hit something)."""
+
+    feed = "physical_event"
+    threshold_param = None
+    threshold_registry_field = None
+    description = (
+        "Fires when the cell reports a physical event of one of the given kinds on "
+        "/cell/physical_events, optionally only when every listed scene id is among the "
+        "event's scene_ids and its confidence is at least min_confidence. The condition "
+        "that must hold is that no such event happens."
+    )
+    serves = (
+        "Things that must not happen at all while the monitor is armed: the arm or "
+        "gripper body touching anything (robot_contact), a part leaving the hand "
+        "(part_released) or appearing (workspace_object_appeared) when it should not."
+    )
+    reference_capture = "none. Each event is judged on its own; arm it at any time."
+    param_schema = [
+        {"name": "kinds", "type": "list[string]", "required": True,
+         "notes": "Physical event kinds that fire the monitor (see the physical event vocabulary)."},
+        {"name": "scene_ids", "type": "list[string]", "required": False, "default": [],
+         "notes": "When given, every id must be in the event's scene_ids (e.g. a link or a part)."},
+        {"name": "min_confidence", "type": "number", "required": False, "default": 0.0},
+    ]
+
+    def __init__(self, params: dict[str, Any], **kwargs: Any) -> None:
+        super().__init__("physical_event", params, **kwargs)
+        from robot_backend.watchdog.physical import PHYSICAL_EVENT_KINDS
+
+        kinds = params.get("kinds")
+        if not isinstance(kinds, list) or not kinds or not all(isinstance(k, str) for k in kinds):
+            raise ValueError("kinds must be a non-empty list of physical event kinds.")
+        bad = sorted(set(kinds) - set(PHYSICAL_EVENT_KINDS))
+        if bad:
+            raise ValueError(f"unknown physical event kinds {bad}; valid: {list(PHYSICAL_EVENT_KINDS)}")
+        self.kinds = set(kinds)
+        ids = params.get("scene_ids") or []
+        if not isinstance(ids, list) or not all(isinstance(s, str) for s in ids):
+            raise ValueError("scene_ids must be a list of strings.")
+        self.scene_ids = list(ids)
+        self.min_confidence = _as_float(params.get("min_confidence", 0.0), "min_confidence")
+        self.threshold = 0.0
+        self.comparison = "none"
+        self.last_detail: str | None = None
+
+    def evaluate(self, sample: Any) -> float | None:
+        kind = str(sample.get("kind", ""))
+        if kind not in self.kinds:
+            return None
+        ids = [str(s) for s in sample.get("scene_ids", [])]
+        if any(s not in ids for s in self.scene_ids):
+            return None
+        if float(sample.get("confidence", 1.0)) < self.min_confidence:
+            return None
+        self.last_detail = f"{kind} {ids}: {sample.get('detail', '')}"[:300]
+        return float(sample.get("value", 1.0) or 1.0)
+
+
 MONITOR_TYPES = {
     "relative_frame": RelativeFrameMonitor,
     "stationarity": StationarityMonitor,
     "region": RegionMonitor,
     "effort_event": EffortEventMonitor,
+    "physical_event": PhysicalEventMonitor,
 }
 
 
@@ -489,6 +549,7 @@ __all__ = [
     "StationarityMonitor",
     "RegionMonitor",
     "EffortEventMonitor",
+    "PhysicalEventMonitor",
     "MONITOR_TYPES",
     "monitor_definitions",
 ]

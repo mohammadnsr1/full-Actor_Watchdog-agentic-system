@@ -5,6 +5,10 @@ trajectory_msgs/JointTrajectory trajectory
 # Max joint-space step (rad) between checked states; intermediate states
 # are interpolated when consecutive points are further apart. <= 0 = default.
 float64 check_resolution_rad
+# World collision objects this request may touch (the part being grasped, the held part and the
+# fixture it goes into on an insert, ...): ignored as obstacles for this request only. Every other
+# object in the planning world (tracked parts, fixtures, depth voxels) still blocks the motion.
+string[] allowed_collision_objects
 ---
 bool valid
 # Index of the first trajectory point found invalid, or -1.

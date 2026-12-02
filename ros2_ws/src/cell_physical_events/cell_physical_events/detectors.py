@@ -14,6 +14,7 @@ Vocabulary (kind -> scene_ids):
     effort_rising                          [joint]       joint_state
     motion_started / motion_stopped        []            joint_state
     workspace_object_appeared              [id]          camera2 pose
+    robot_contact / robot_contact_ended    [link, object] contact report on the arm/gripper bodies
 
 Sources: ground_truth | camera2_pose (perception) for poses, joint_state for
 joint-derived events, effort_proxy for contact by effort, contact_report
@@ -38,6 +39,8 @@ EVENT_KINDS = (
     "motion_started",
     "motion_stopped",
     "workspace_object_appeared",
+    "robot_contact",
+    "robot_contact_ended",
 )
 
 
@@ -324,6 +327,29 @@ def contact_event(event: str, pad: str, body: str, impulse: float, on_pad_surfac
     obj = object_id_for_prim(body, known_ids)
     detail = f"pad {pad} {event} {obj}; peak impulse {impulse:.4g}; on pad surface: {bool(on_pad_surface)}"
     return Event(kind, [pad, obj], "contact_report", 1.0, float(impulse), detail, t_ns)
+
+
+def robot_link_name(body_path: str) -> str:
+    """A robot body prim as its URDF link: /World/ur5e/wrist_3_link -> wrist_3_link,
+    /World/ur5e/Rg2_mn/onrobot_rg2/left_outer_knuckle -> onrobot_rg2_left_outer_knuckle."""
+    parts = [c for c in str(body_path).split("/") if c]
+    if not parts:
+        return str(body_path)
+    if "onrobot_rg2" in parts[:-1]:
+        return f"onrobot_rg2_{parts[-1]}"
+    return parts[-1]
+
+
+def robot_contact_event(event: str, body: str, other: str, impulse: float, known_ids: set[str], t_ns: int) -> Event | None:
+    """An arm/gripper body contact report (topics.robot_contacts) as robot_contact /
+    robot_contact_ended over [link, object]: the arm hit something (or stopped touching it)."""
+    kind = {"found": "robot_contact", "lost": "robot_contact_ended"}.get(str(event))
+    if kind is None:
+        return None
+    link = robot_link_name(body)
+    obj = object_id_for_prim(other, known_ids)
+    detail = f"robot body {link} {event} {obj}; peak impulse {impulse:.4g}"
+    return Event(kind, [link, obj], "contact_report", 1.0, float(impulse), detail, t_ns)
 
 
 def with_interchangeable_seats(parts: dict[str, dict[str, str]], groups: list[list[str]]) -> dict[str, dict[str, str]]:

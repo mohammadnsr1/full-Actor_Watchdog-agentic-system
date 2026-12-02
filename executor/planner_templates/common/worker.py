@@ -74,14 +74,16 @@ class Worker:
         self._saved = 0
 
         from cell_planner_msgs.msg import ExecutorFact, WatchdogNotice
-        from cell_planner_msgs.srv import PlanCartesian, PlanToJoints, PlanToPose
+        from cell_planner_msgs.srv import AttachObject, PlanCartesian, PlanToJoints, PlanToPose
 
         self._Fact, self._PlanToPose, self._PlanCartesian, self._PlanToJoints = (
             ExecutorFact, PlanToPose, PlanCartesian, PlanToJoints)
+        self._AttachObject = AttachObject
         ns = str(self.platform.get("services", "planning_namespace")).rstrip("/")
         self.plan_pose = self.node.create_client(PlanToPose, f"{ns}/plan_to_pose", callback_group=self.cb)
         self.plan_cart = self.node.create_client(PlanCartesian, f"{ns}/plan_cartesian", callback_group=self.cb)
         self.plan_joints = self.node.create_client(PlanToJoints, f"{ns}/plan_to_joints", callback_group=self.cb)
+        self.attach_client = self.node.create_client(AttachObject, f"{ns}/attach_object", callback_group=self.cb)
         self.facts = self.node.create_publisher(ExecutorFact, self.platform.topic("executor_facts"), 50)
         self.consult = bool((self.cell.get("watchdog") or {}).get("consult", False))
         env_consult = os.environ.get("CELL_WATCHDOG_CONSULT", "").strip().lower()
@@ -339,8 +341,15 @@ class Worker:
             raise StepFailed(f"{label}: no response in {timeout_s:.0f}s")
         return res
 
-    def plan_to_pose(self, pose: dict[str, Any], vel: float, acc: float, attempts: int = 3) -> Any:
+    # The planning world is live (planner.world_tracking): base1 and the parts sit in it at their
+    # current poses, a held part is attached to the gripper. `allowed` names the objects a motion
+    # may touch (the part being grasped, the held part and its fixture on an insert, ...); every
+    # other object blocks it.
+
+    def plan_to_pose(self, pose: dict[str, Any], vel: float, acc: float, attempts: int = 3,
+                     allowed: tuple[str, ...] | list[str] = ()) -> Any:
         req = self._PlanToPose.Request()
+        req.allowed_collision_objects = [str(a) for a in allowed]
         req.planning_group, req.tip_link = self.group, self.tip
         req.target = self._stamped(pose)
         req.position_tolerance_m, req.orientation_tolerance_rad = 0.001, 0.01
@@ -352,21 +361,26 @@ class Worker:
                 return res.trajectory
         raise StepFailed(f"plan_to_pose failed: {res.report.failure_code} {res.report.failure_reason}")
 
-    def plan_straight(self, pose: dict[str, Any], vel: float, acc: float) -> Any:
+    def plan_straight(self, pose: dict[str, Any], vel: float, acc: float,
+                      allowed: tuple[str, ...] | list[str] = (), avoid_collisions: bool = False) -> Any:
+        """A straight TCP line. avoid_collisions False (the default, as before the live world):
+        no collision checking at all; True: checked against the world but for `allowed`."""
         req = self._PlanCartesian.Request()
+        req.allowed_collision_objects = [str(a) for a in allowed]
         req.planning_group, req.tip_link = self.group, self.tip
         req.waypoints = [self._stamped(pose)]
-        req.eef_step_m, req.min_fraction, req.avoid_collisions = 0.005, 0.95, False
+        req.eef_step_m, req.min_fraction, req.avoid_collisions = 0.005, 0.95, bool(avoid_collisions)
         req.max_velocity_scaling, req.max_acceleration_scaling = vel, acc
         res = self._call(self.plan_cart, req, 30.0, "plan_cartesian")
         if not res.ok:
             raise StepFailed(f"plan_cartesian failed (fraction {res.fraction:.2f}): {res.report.failure_code} {res.report.failure_reason}")
         return res.trajectory
 
-    def plan_home(self, vel: float, acc: float, attempts: int = 3) -> Any:
+    def plan_home(self, vel: float, acc: float, attempts: int = 3, allowed: tuple[str, ...] | list[str] = ()) -> Any:
         if not self.home:
             raise StepFailed("scene.home_joint_positions is empty in the platform config")
         req = self._PlanToJoints.Request()
+        req.allowed_collision_objects = [str(a) for a in allowed]
         req.planning_group = self.group
         req.joint_names = list(self.home)
         req.joint_positions = [float(v) for v in self.home.values()]
@@ -377,6 +391,29 @@ class Worker:
             if res.ok:
                 return res.trajectory
         raise StepFailed(f"plan_to_joints failed: {res.report.failure_code} {res.report.failure_reason}")
+
+    def attach_part(self, part: str) -> bool:
+        """After closing on a part: it moves with the gripper in the planning world and stops
+        being an obstacle. False (logged) when the planning service refused; the world tracker
+        attaches on part_lifted anyway."""
+        return self._attachment(part, True)
+
+    def detach_part(self, part: str) -> bool:
+        """After opening on a part: an obstacle again, where it now is."""
+        return self._attachment(part, False)
+
+    def _attachment(self, part: str, attach: bool) -> bool:
+        req = self._AttachObject.Request()
+        req.object_id, req.attach = str(part), bool(attach)
+        try:
+            res = self._call(self.attach_client, req, 30.0, "attach_object" if attach else "detach_object")
+        except StepFailed as exc:
+            log.warning("%s %s: %s", "attach" if attach else "detach", part, exc)
+            return False
+        if not res.ok:
+            log.warning("%s %s refused: %s %s", "attach" if attach else "detach", part,
+                        res.report.failure_code, res.report.failure_reason or res.message)
+        return bool(res.ok)
 
     def execute(self, trajectory: Any, label: str) -> None:
         self.fact("arm_goal", detail=label)

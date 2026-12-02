@@ -42,6 +42,7 @@ topics:
   watchdog_notices: /cell/watchdog_notices
   executor_facts: /cell/executor_facts
   pad_contacts: ""                # not available on hardware
+  robot_contacts: ""              # TODO(hardware): from the UR5e's flange F/T and protective stops
   lab_events: ""                  # the lab is simulation only
   consultation_requests: /cell/consultation_requests   # EB7, consult condition only
   gripper_width_true: ""          # not available on hardware
@@ -133,6 +134,7 @@ signals:
   gripper_width:   {status: missing,   source: gripper_driver}
   grip_detected:   {status: missing,   source: gripper_driver}
   pad_contacts:    {status: missing,   source: contact_report}
+  robot_contacts:  {status: missing,   source: contact_report}  # hardware: UR flange wrench + protective stop (not built)
   part_poses:      {status: missing,   source: camera2_pose}    # becomes available when camera2 FoundationPose runs
   robot_tf:        {status: available, source: robot_state_publisher}
   sim_time:        {status: missing,   source: clock}

@@ -33,6 +33,10 @@ RG2_LINKS = (
 )
 
 
+# URDF finger_joint limits: -0.558505 (open, 104 mm) .. 0.785398 (closed); the knuckles mimic it.
+RG2_LOCKED_OPEN = {"finger_joint": -0.558505}
+
+
 def load_rg2_spheres(path: Path) -> dict[str, list[dict[str, Any]]]:
     """Return {link: [{center, radius}, ...]}; raise if any RG2 link is empty."""
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -90,6 +94,12 @@ def load_robot_config(urdf_path: Path, xrdf_path: Path, rg2_spheres_path: Path, 
     xrdf = yaml.safe_load(xrdf_path.read_text(encoding="utf-8")) or {}
     xrdf.setdefault("tool_frames", [ee_link])
     xrdf["default_joint_positions"] = {k: float(v) for k, v in (xrdf.get("default_joint_positions") or {}).items()}
+    # The RG2 is locked (not planned): at fully open, not at the converter's 0 (half closed),
+    # which put the modelled fingers 3-4 cm inside the real open ones (2026-12-02: the depth
+    # self-filter missed the real finger, and plans under-estimated the open gripper). Closed
+    # on a part, the attached part's spheres cover the hand.
+    for joint, value in RG2_LOCKED_OPEN.items():
+        xrdf["default_joint_positions"].setdefault(joint, value)
     robot_cfg = convert_xrdf_to_curobo(ContentPath(robot_urdf_absolute_path=str(urdf_path),
                                                    robot_xrdf_absolute_path=str(xrdf_path)), xrdf)
     kin = robot_cfg["robot_cfg"]["kinematics"] if "robot_cfg" in robot_cfg else robot_cfg["kinematics"]
@@ -100,6 +110,7 @@ def load_robot_config(urdf_path: Path, xrdf_path: Path, rg2_spheres_path: Path, 
     add_ur_self_collision_ignores(kin)
     ignore_gripper_self_collision(kin)
     drop_fixed_mount(kin)
+    add_attached_object_link(kin, ee_link)
     return robot_cfg
 
 
@@ -159,4 +170,31 @@ def ignore_gripper_self_collision(kin: dict[str, Any]) -> dict[str, Any]:
     buffer = kin.setdefault("self_collision_buffer", {})
     for link in RG2_LINKS:
         buffer.setdefault(link, 0.0)
+    return kin
+
+
+# A held part: cuRobo's attach (MotionGen.attach_objects_to_robot) fits the object's spheres
+# onto a geometry-free link that has spheres reserved for it, as in cuRobo's own Franka config.
+# Its spheres are disabled (negative radius) until something is attached. The held part is
+# checked against the world and the arm, not against the gripper holding it.
+ATTACHED_LINK = "attached_object"
+ATTACHED_SPHERES = 48
+
+
+def add_attached_object_link(kin: dict[str, Any], ee_link: str, n_spheres: int = ATTACHED_SPHERES) -> dict[str, Any]:
+    kin["extra_links"] = {**(kin.get("extra_links") or {}), ATTACHED_LINK: {
+        "parent_link_name": ee_link, "link_name": ATTACHED_LINK, "fixed_transform": [0, 0, 0, 1, 0, 0, 0],
+        "joint_type": "FIXED", "joint_name": "attach_joint"}}
+    kin["extra_collision_spheres"] = {**(kin.get("extra_collision_spheres") or {}), ATTACHED_LINK: int(n_spheres)}
+    names = kin.setdefault("collision_link_names", [])
+    if ATTACHED_LINK not in names:
+        names.append(ATTACHED_LINK)
+    holders = [l for l in (*RG2_LINKS, *RG2_MOUNT_LINKS, ee_link) if l != ATTACHED_LINK]
+    holders = list(dict.fromkeys(h for h in holders if h in names or h == ee_link or h in RG2_MOUNT_LINKS))
+    ignore = kin.setdefault("self_collision_ignore", {})
+    ignore[ATTACHED_LINK] = sorted(set(ignore.get(ATTACHED_LINK, [])) | set(holders))
+    for h in holders:
+        if h in ignore or h in names:
+            ignore[h] = sorted(set(ignore.get(h, [])) | {ATTACHED_LINK})
+    kin.setdefault("self_collision_buffer", {})[ATTACHED_LINK] = 0.0
     return kin

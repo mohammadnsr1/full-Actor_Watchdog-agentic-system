@@ -8,7 +8,8 @@ Topics, under <planning namespace>/curobo/ (/cell/planning/curobo/ on the cell):
     robot_spheres       visualization_msgs/MarkerArray, sphere_rate_hz while someone listens.
                         The robot as cuRobo models it for collision checking: spheres from the
                         XRDF (arm) and the fitted RG2 set (config/robot/rg2_collision_spheres.yaml),
-                        at the current /joint_states. Arm blue, gripper magenta.
+                        at the current /joint_states. Arm blue, gripper magenta, a held
+                        (attached) part green.
     plan                visualization_msgs/MarkerArray, latched. The last request: goal (axes at
                         the target pose, or at the goal joints' TCP pose), the planned TCP path
                         (green; red when it failed), and a status line (call, result, wall and cuRobo
@@ -32,6 +33,8 @@ from typing import Any
 
 ARM_RGBA = (0.20, 0.55, 1.00, 0.45)
 GRIPPER_RGBA = (1.00, 0.25, 0.85, 0.55)
+HELD_RGBA = (0.20, 1.00, 0.40, 0.65)
+DEPTH_RGBA = (1.00, 0.10, 0.10, 0.45)
 WORLD_RGBA = (1.00, 0.60, 0.10, 0.55)
 FLOOR_RGBA = (0.55, 0.55, 0.55, 0.25)
 OK_RGBA = (0.10, 0.95, 0.30, 1.0)
@@ -69,7 +72,7 @@ class CuRoboViz:
         self._pub_plan = node.create_publisher(MarkerArray, self.topics["plan"], _latched())
         self._pub_traj = node.create_publisher(DisplayTrajectory, self.topics["display_trajectory"], _latched())
         self.lock = threading.Lock()                # held by every planning call (attach)
-        self._world_version = -1
+        self._world_version: Any = None
         self._sphere_count = 0
         self._model, self._sphere_rgba = self._build_model()
         rate = float(cfg.get("sphere_rate_hz", 5.0) or 0.0)
@@ -92,8 +95,26 @@ class CuRoboViz:
         kc = model.kinematics_config
         idx_to_name = {i: n for n, i in (kc.link_name_to_idx_map or {}).items()}
         link_of = kc.link_sphere_idx_map.cpu().tolist() if kc.link_sphere_idx_map is not None else []
-        rgba = [GRIPPER_RGBA if "rg2" in idx_to_name.get(int(i), "").lower() else ARM_RGBA for i in link_of]
+        def pick(name: str) -> tuple[float, float, float, float]:
+            if name == "attached_object":
+                return HELD_RGBA
+            return GRIPPER_RGBA if "rg2" in name.lower() else ARM_RGBA
+
+        rgba = [pick(idx_to_name.get(int(i), "")) for i in link_of]
+        self._attach_version = -1
         return model, rgba
+
+    def _follow_attachment(self) -> None:
+        """Copy the backend's attached-object spheres into this model when they changed."""
+        version = getattr(self.backend, "attach_version", 0)
+        if version == self._attach_version:
+            return
+        try:
+            src = self.backend._motion_gen.kinematics.kinematics_config.get_link_spheres("attached_object").clone()
+            self._model.kinematics_config.attach_object(sphere_tensor=src, link_name="attached_object")
+        except Exception as exc:  # noqa: BLE001 - no attached_object link: nothing to show
+            self.log.warning(f"cuRobo visualization cannot show the held part: {exc}", throttle_duration_sec=60.0)
+        self._attach_version = version
 
     # -- planning calls --------------------------------------------------------------
 
@@ -242,9 +263,15 @@ class CuRoboViz:
         names = self.backend._joint_names
         if not all(n in table for n in names):
             return
+        gpu = getattr(self.backend, "gpu_lock", None)          # any planning-service call running
+        if gpu is not None and not gpu.acquire(blocking=False):
+            return
         if not self.lock.acquire(blocking=False):            # a plan is running: skip this frame
+            if gpu is not None:
+                gpu.release()
             return
         try:
+            self._follow_attachment()
             sph = self._model.get_state(self.backend._tensor_args.to_device([[float(table[n]) for n in names]]))
             data = sph.get_link_spheres()[0].cpu().numpy().tolist()
         except Exception as exc:  # noqa: BLE001
@@ -252,6 +279,8 @@ class CuRoboViz:
             return
         finally:
             self.lock.release()
+            if gpu is not None:
+                gpu.release()
         from visualization_msgs.msg import Marker, MarkerArray
 
         now = self.node.get_clock().now().to_msg()
@@ -279,13 +308,36 @@ class CuRoboViz:
 
     def _tick_world(self) -> None:
         world = self.backend.world
-        if world.version == self._world_version:
+        depth = getattr(self.backend, "depth_layer", None)
+        version = (world.version, depth.version if depth is not None else 0)
+        if version == self._world_version:
             return
-        self._world_version = world.version
+        self._world_version = version
         try:
-            self._pub_world.publish(self._world_markers(world.objects()))
+            arr = self._world_markers(world.objects())
+            if depth is not None:
+                self._add_depth_markers(arr, depth)
+            self._pub_world.publish(arr)
         except Exception as exc:  # noqa: BLE001
             self.log.warning(f"cuRobo world visualization failed: {exc}", throttle_duration_sec=30.0)
+
+    def _add_depth_markers(self, arr: Any, depth: Any) -> None:
+        """The depth layer's obstacles (unknown objects), red boxes named depth_<n>."""
+        from visualization_msgs.msg import Marker
+
+        now = self.node.get_clock().now().to_msg()
+        half = 0.5 * depth.voxel_size
+        for i, (lo, hi, n) in enumerate(depth.boxes()):
+            lo, hi = lo - half, hi + half
+            m = Marker()
+            m.header.frame_id, m.header.stamp = self.frame, now
+            m.ns, m.id, m.type, m.action = "depth_obstacles", i, Marker.CUBE, Marker.ADD
+            c = (lo + hi) * 0.5
+            m.pose.position.x, m.pose.position.y, m.pose.position.z = (float(v) for v in c)
+            m.pose.orientation.w = 1.0
+            m.scale.x, m.scale.y, m.scale.z = (float(v) for v in (hi - lo))
+            m.color = _color(DEPTH_RGBA)
+            arr.markers.append(m)
 
     def _world_markers(self, objects: list[Any]) -> Any:
         from geometry_msgs.msg import Point

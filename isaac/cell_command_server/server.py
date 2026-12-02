@@ -57,6 +57,9 @@ from isaac.cell_command_server import layouts as L
 from isaac.common import kit_api as K
 
 TF_PUBLISHER_NODE = "/Graph/Objects_TF/PublisherTF"
+# The ROS joint-command subscriber (stage graph): its outputs hold the last command; see _hold_joint_command.
+HOME_TOLERANCE_RAD = 0.02     # verify_reset: every arm joint this close to scene.home_joint_positions
+JOINT_COMMAND_NODE = "/Graph/ROS_JointStates/SubscriberJointState"
 SEATS_TF_NODE = TF_PUBLISHER_NODE + "_seats"     # the seat frames alone (placement_frames)
 
 
@@ -108,6 +111,7 @@ class CellCommandServer:
         self._contact_seq = 0
         self._contact_sub: Any = None
         self._tracker: C.PadContactTracker | None = None
+        self._robot_tracker: C.PadContactTracker | None = None
         self._contacts_enabled = False
         self._articulation: Any = None
         self._started_wall = wall_time_iso()
@@ -133,6 +137,7 @@ class CellCommandServer:
     # -- lifecycle -----------------------------------------------------------------
 
     def start(self) -> "CellCommandServer":
+        self.render_fix = self._uninstance_robot_visuals()
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self._sock.bind((self.host, self.port))
@@ -149,6 +154,7 @@ class CellCommandServer:
         self._sub = None
         self._contact_sub = None
         self._tracker = None
+        self._robot_tracker = None
         self._contacts_enabled = False
         if self._thread is not None:
             self._thread.join(timeout=2.0)
@@ -267,6 +273,8 @@ class CellCommandServer:
             "stage": K.stage_path(),
             "version": K.kit_version(),
             "tf_prims": len(self._tf_prims()),
+            "robot_visuals_uninstanced": (len(self.render_fix) if isinstance(getattr(self, "render_fix", None), list)
+                                          else getattr(self, "render_fix", None)),
             "intruders": intruders,
             "episode_joints": K.episode_joints(),
             "layout_loaded": (self._layout or {}).get("name"),
@@ -341,6 +349,10 @@ class CellCommandServer:
                         report["home_joints_missing"] = missing
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"homing failed: {exc}")
+                held = self._hold_joint_command(home)
+                report["joint_command_held"] = held
+                if held is not True:
+                    errors.append(f"homed, but the joint command still holds the last pose: {held}")
             master = str(self.scene.get("_gripper_master", "") or "")
             open_pos = self.scene.get("_gripper_open")
             if master and open_pos is not None:
@@ -356,6 +368,61 @@ class CellCommandServer:
             report["errors"] = errors
         report["sim_time_s"] = K.sim_time_s()
         return report
+
+    def _uninstance_robot_visuals(self) -> Any:
+        """Isaac 5.1 drew some of the robot's instanced link visuals at the world origin instead
+        of on their links (found 2026-12-02: the upper arm and forearm lay on the table while the
+        wrist floated; camera2's RGB and depth saw that ghost, so the WatchDog's camera and the
+        depth obstacle layer did too). Physics, USD and Fabric transforms were right; only the
+        instanced rendering was wrong. The robot's `visuals` prims are made non-instanced in the
+        session layer (runtime only, the stage file is untouched); collisions stay instanced.
+        Only with the timeline stopped: done while playing, PhysX re-parses the robot and the
+        articulation's tensor view goes invalid (homing failed until a stop/play). reload_stage
+        does it between opening the stage and Play. Returns the prims changed, or why not."""
+        if K.is_playing():
+            return "skipped: the timeline is playing (reload_stage applies it before Play)"
+        try:
+            import omni.usd
+            from pxr import Usd
+
+            stage = omni.usd.get_context().get_stage()
+            root = stage.GetPrimAtPath(str(self.scene.get("robot_root") or "/World/ur5e")) if stage else None
+            if root is None or not root.IsValid():
+                return "no robot prim"
+            changed = []
+            with Usd.EditContext(stage, stage.GetSessionLayer()):
+                for prim in list(Usd.PrimRange(root)):
+                    if prim.IsInstance() and prim.GetName() == "visuals":
+                        prim.SetInstanceable(False)
+                        changed.append(str(prim.GetPath()))
+            return changed
+        except Exception as exc:  # noqa: BLE001
+            return f"{type(exc).__name__}: {exc}"
+
+    def _hold_joint_command(self, home: dict[str, Any]) -> Any:
+        """The ROS joint-command subscriber in the stage's graph keeps the last /joint_command
+        it received, and the articulation controller re-applies it every frame: after a reset the
+        arm drove straight back to wherever the last trajectory ended (found 2026-12-02, the arm
+        wound up at wrist_1 4.19 rad after "homing"). Its outputs are set to home here, so the
+        controller holds home until the next trajectory. True, or why not."""
+        import omni.graph.core as og
+
+        path = str(self.scene.get("joint_command_node") or JOINT_COMMAND_NODE)
+        try:
+            node = og.get_node_by_path(path)
+            if node is None or not node.is_valid():
+                return f"no node {path}"
+            names_attr = og.Controller.attribute("outputs:jointNames", node)
+            names = [str(n) for n in (og.Controller.get(names_attr) or [])]
+            if not names:                       # nothing received yet: the controller idles
+                return True
+            if any(n not in home for n in names):
+                return f"{path} commands joints without a home value: {[n for n in names if n not in home]}"
+            og.Controller.set(og.Controller.attribute("outputs:positionCommand", node), [float(home[n]) for n in names])
+            og.Controller.set(og.Controller.attribute("outputs:velocityCommand", node), [0.0] * len(names))
+            return True
+        except Exception as exc:  # noqa: BLE001
+            return f"{type(exc).__name__}: {exc}"
 
     def _cmd_verify_reset(self, p: dict[str, Any]) -> dict[str, Any]:
         if not self._placements:
@@ -383,7 +450,23 @@ class CellCommandServer:
             speeds = self._articulation_handle().speeds()
         except Exception:
             pass
-        return {"ok": ok, "parts": rows, "tolerances": tol, "intruders": self._intruders(), "episode_joints": K.episode_joints(), "joint_speeds": speeds}
+        # The arm at home (it drove back to its last command before _hold_joint_command existed).
+        arm: dict[str, Any] = {"status": "unchecked"}
+        home = dict(self.scene.get("home_joint_positions") or {})
+        if home:
+            try:
+                now = self._articulation_handle().positions()
+                err = {j: abs(float(now[j]) - float(v)) for j, v in home.items() if j in now}
+                worst = max(err.values()) if err else None
+                passed = worst is not None and worst <= HOME_TOLERANCE_RAD
+                arm = {"status": "pass" if passed else "fail", "max_joint_error_rad": worst,
+                       "tolerance_rad": HOME_TOLERANCE_RAD,
+                       "off": {j: round(e, 4) for j, e in err.items() if e > HOME_TOLERANCE_RAD}}
+                ok = ok and passed
+            except Exception as exc:  # noqa: BLE001
+                arm = {"status": "error", "error": str(exc)}
+        return {"ok": ok, "parts": rows, "arm": arm, "tolerances": tol, "intruders": self._intruders(),
+                "episode_joints": K.episode_joints(), "joint_speeds": speeds}
 
     def _cmd_reload_stage(self, _p: dict[str, Any]) -> dict[str, Any]:
         path = K.stage_path()
@@ -391,7 +474,10 @@ class CellCommandServer:
         self._contacts_enabled = False
         self._contact_sub = None
         self._tracker = None
+        self._robot_tracker = None
         ok = K.reopen_stage()
+        if ok:
+            self.render_fix = self._uninstance_robot_visuals()
         if ok and bool(self.scene.get("play_after_reload", True)):
             K.play()
         # A reload restarts sim time at 0: every ROS node on sim time (the bringup: trajectory
@@ -405,6 +491,7 @@ class CellCommandServer:
         if not enable:
             self._contact_sub = None
             self._tracker = None
+            self._robot_tracker = None
             self._contacts_enabled = False
             return {"ok": True, "enabled": False}
         pads = C.parse_pads(self.scene.get("contact_pads"))
@@ -421,12 +508,24 @@ class CellCommandServer:
             return {"ok": False, "error": f"none of the contact pads exist on the stage: {info['pads']}"}
         pads = [pd if pd.surface_frame not in missing_frames else C.Pad(pd.body) for pd in pads if pd.body in applied]
         self._tracker = C.PadContactTracker(pads, C.parse_face(self.scene.get("pad_face")), K.world_to_local)
+        # robot_contact: the arm and gripper bodies (not the pads, not the base bolted to the table)
+        # touching anything that is not the robot itself. Same tracker, no pad face.
+        robot_root = str(self.scene.get("robot_root") or "/World/ur5e").rstrip("/") + "/"
+        bodies = [str(b) for b in (self.scene.get("contact_robot_bodies") or [])]
+        robot_applied = K.enable_contact_report(bodies) if bodies else []
+        self._robot_tracker = C.PadContactTracker([C.Pad(b) for b in robot_applied], None, K.world_to_local) if robot_applied else None
+        info["robot_bodies"] = robot_applied
+        info["robot_bodies_missing"] = [b for b in bodies if b not in robot_applied]
 
         def _on_contacts(reports: list[dict[str, Any]]) -> None:
             if self._tracker is None:
                 return
             try:
-                events = self._tracker.feed(reports)
+                events = [dict(e, group="pad") for e in self._tracker.feed(reports)]
+                if self._robot_tracker is not None:
+                    external = [r for r in reports
+                                if not (str(r.get("body0", "")).startswith(robot_root) and str(r.get("body1", "")).startswith(robot_root))]
+                    events += [dict(e, group="robot") for e in self._robot_tracker.feed(external)]
             except Exception as exc:  # noqa: BLE001
                 events = [{"event": "error", "error": f"{type(exc).__name__}: {exc}"}]
             if not events:
@@ -448,7 +547,9 @@ class CellCommandServer:
         since = int(p.get("since_seq", 0) or 0)
         events = [e for e in self._contacts if e["seq"] > since]
         active = self._tracker.active() if self._tracker is not None else []
-        return {"ok": True, "enabled": self._contacts_enabled, "events": events[-500:], "last_seq": self._contact_seq, "active": active}
+        robot_active = self._robot_tracker.active() if getattr(self, "_robot_tracker", None) is not None else []
+        return {"ok": True, "enabled": self._contacts_enabled, "events": events[-500:], "last_seq": self._contact_seq,
+                "active": active, "robot_active": robot_active}
 
     def _cmd_setup_cameras(self, _p: dict[str, Any]) -> dict[str, Any]:
         """isaac/cameras/setup_cameras.py: create/refresh camera1, check camera2."""

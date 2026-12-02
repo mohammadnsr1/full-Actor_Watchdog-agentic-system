@@ -16,6 +16,10 @@ float64 min_fraction
 bool avoid_collisions
 float64 max_velocity_scaling
 float64 max_acceleration_scaling
+# World collision objects this request may touch (the part being grasped, the held part and the
+# fixture it goes into on an insert, ...): ignored as obstacles for this request only. Every other
+# object in the planning world (tracked parts, fixtures, depth voxels) still blocks the motion.
+string[] allowed_collision_objects
 ---
 bool ok
 trajectory_msgs/JointTrajectory trajectory

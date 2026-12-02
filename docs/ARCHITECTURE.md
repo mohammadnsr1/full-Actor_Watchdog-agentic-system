@@ -114,6 +114,26 @@ in the bringup gets wrong: `runner/supervisor/bringup_supervisor.py` runs the br
 restarts it on a backward jump of `/clock`, on its exit, or when the planning service has been
 gone for a minute (`records/supervisor/bringup.jsonl`).
 
+**The live planning world.** The planning service keeps its world current itself
+(`cell_planning_service/world_tracker.py`, both backends): base1 and the parts at their TF poses
+(ground truth in sim, pose estimates on hardware), the fixed cell structure as static boxes, the
+floor; a held part attached to the gripper (planners call `<ns>/attach_object`; `part_lifted` /
+`part_released` as a fallback). cuRobo adds unknown obstacles from camera2's depth
+(`depth_obstacles.py`). Plan requests name what they may touch (`allowed_collision_objects`).
+If the arm hits something anyway, Isaac's contact reports on the arm and gripper bodies become
+`robot_contact` physical events, which the WatchDog's `physical_event` monitor turns into a
+fire (and, with halt_on_fire, the usual halt). Isaac quirk handled by the command server:
+the robot's link visuals are made non-instanced at start and reload (instanced, Isaac 5.1 drew
+some of them at the world origin, which camera2 and the depth layer then saw).
+
+**Seeing the planner.** RViz follows `planner.backend`: MoveIt's config (MotionPlanning panel,
+which plans with OMPL through move_group itself) for `moveit`; `cell_planning_curobo/rviz/
+curobo.rviz` for `curobo`, fed by the cuRobo node's `viz.py` on `/cell/planning/curobo/*`:
+the robot as cuRobo models it (30 arm spheres from the XRDF, 122 fitted RG2 spheres) at the
+live joints, cuRobo's own collision world, and the last request (goal, TCP path, status,
+animated trajectory). move_group runs under both backends: it holds the planning scene that
+`reset_world` cleans and cuRobo mirrors its baseline from.
+
 ## 2. One episode
 
 ```text

@@ -53,7 +53,9 @@ def main(args: list[str] | None = None) -> int:
     platform = load_platform_config(repo_root=root)
     curobo_cfg["services"] = {k: platform.service(k) for k in ("sync_scene_objects", "get_planning_scene",
                                                                 "apply_planning_scene")}
-    curobo_cfg["keep_world_objects"] = list(planner.get("keep_world_objects") or [])
+    from cell_planning_service.world_tracker import static_ids
+
+    curobo_cfg["keep_world_objects"] = list(planner.get("keep_world_objects") or []) + static_ids(planner)
     if not curobo_cfg.get("base_link"):
         curobo_cfg["base_link"] = platform.frame("base")
     if not curobo_cfg.get("ee_link"):
@@ -65,8 +67,9 @@ def main(args: list[str] | None = None) -> int:
         depth_cfg["camera_info_topic"] = platform.camera_topic("camera2", "camera_info")
     if not depth_cfg.get("world_frame"):
         depth_cfg["world_frame"] = platform.frame("world")
-    curobo_cfg["depth"] = depth_cfg
     joint_state_topic = str(planner.get("joint_state_topic") or platform.topic("joint_states"))
+    depth_cfg.setdefault("joint_state_topic", joint_state_topic)
+    curobo_cfg["depth"] = depth_cfg
     rclpy.init(args=args)
     node = Node("cell_planning_service")
     node.declare_parameter("cell_config_path", "")
@@ -86,7 +89,7 @@ def main(args: list[str] | None = None) -> int:
 
             tensor_args = TensorDeviceType()
             depth_layer = DepthObstacleLayer(node, dict(curobo_cfg.get("depth", {}) or {}), tensor_args, group)
-            node.get_logger().warning("depth obstacle layer is ON (experimental)")
+            node.get_logger().info("depth obstacle layer on (planner.depth_obstacles)")
         backend = CuRoboBackend(
             node,
             defaults=curobo_cfg,
@@ -97,6 +100,11 @@ def main(args: list[str] | None = None) -> int:
             joint_state_topic=joint_state_topic,
             depth_layer=depth_layer,
         )
+        if depth_layer is not None:
+            depth_layer.attach(backend)
+            node.get_logger().info(f"depth obstacles from {depth_cfg.get('depth_topic')}: voxels "
+                                   f"{depth_layer.voxel_size * 100:.0f} cm over {depth_layer.grid.lo.tolist()}.."
+                                   f"{depth_layer.grid.hi.tolist()} ({depth_layer.planning_frame})")
     except RuntimeError as exc:
         print(f"cell_planning_curobo: {exc}", file=sys.stderr)
         node.destroy_node()
@@ -112,7 +120,15 @@ def main(args: list[str] | None = None) -> int:
             CuRoboViz(node, backend, namespace, viz_cfg).attach()
         except Exception as exc:  # noqa: BLE001 - the picture is optional, planning is not
             node.get_logger().warning(f"cuRobo visualization off: {exc}")
-    PlanningServiceServer(node, backend, namespace=namespace, callback_group=group)
+    server = PlanningServiceServer(node, backend, namespace=namespace, callback_group=group)
+    # GPU work outside the planning calls (the depth layer's self-filter, the sphere display)
+    # only runs when this lock is free: cuRobo records CUDA graphs on its first plan of each
+    # kind, and a kernel from another thread during the recording failed the plan
+    # (cudaErrorStreamCaptureInvalidated, 2026-12-02).
+    backend.gpu_lock = server.lock
+    from cell_planning_service.world_tracker import start_tracking
+
+    start_tracking(node, backend, server, planner, platform, group)
 
     # The bringup's own objects (workspace_floor) into cuRobo's world as soon as MoveIt has them:
     # otherwise only reset_world brings them in, and a restarted bringup plans without the table.
@@ -131,7 +147,7 @@ def main(args: list[str] | None = None) -> int:
 
     mirror_timer = node.create_timer(5.0, _mirror_baseline, callback_group=group)
     node.get_logger().info(f"planning service up: backend=curobo namespace={namespace} config={path}")
-    executor = MultiThreadedExecutor(num_threads=4)
+    executor = MultiThreadedExecutor(num_threads=8)  # headroom: calls queue on the server lock while one waits on a nested service
     executor.add_node(node)
     try:
         executor.spin()

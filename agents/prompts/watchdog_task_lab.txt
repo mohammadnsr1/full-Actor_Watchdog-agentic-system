@@ -33,7 +33,8 @@ What wakes you:
 Your monitors. Before your first wait, fetch each part's contract and put standing
 monitors and wake conditions in place, as you would for an episode, over what the
 requirements make physical: a part's slip in the gripper, contact where there should be
-none, clamp effort near its limit, a seated part disturbed. They run in the server at
+none (a physical_event monitor on robot_contact catches the arm or gripper body hitting
+anything), clamp effort near its limit, a seated part disturbed. They run in the server at
 sensor rate whatever you are doing, so they are how you see what happens while you
 think. Arm them without halt_on_fire (refused here: you never stop the arm). A monitor
 that fires is disarmed: re-arm it if it still applies. After a lab_event that moved

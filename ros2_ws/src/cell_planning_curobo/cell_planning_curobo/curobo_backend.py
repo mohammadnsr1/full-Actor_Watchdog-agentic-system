@@ -35,6 +35,7 @@ before constructing this backend (venv.py).
 
 from __future__ import annotations
 
+import contextlib
 import threading
 import time
 from pathlib import Path
@@ -95,6 +96,9 @@ class CuRoboBackend(PlanningBackend):
         self._world_version_loaded = -1
         self._callback_group = callback_group
         self._last_curobo: Any = None          # the last MotionGen result (viz.py reads it)
+        self._attached: dict[str, list[str]] = {}   # held object id -> its world record names
+        self._depth_names_loaded: list[str] = []      # the depth layer's cuboids in the checker now
+        self.attach_version = 0                      # bumps on attach/detach (viz.py follows)
         kw = {"callback_group": callback_group} if callback_group is not None else {}
         services = self.defaults.get("services") or {}
         missing = [k for k in _SERVICE_KEYS if not services.get(k)]
@@ -163,26 +167,32 @@ class CuRoboBackend(PlanningBackend):
             )
         )
         self._motion_gen.warmup()
+        # One world collision checker for all three: a world update, an obstacle switched off for
+        # one request (allowed_collision_objects) or an attached object then holds for MotionGen,
+        # the Cartesian IK chain and the state checks alike.
+        checker = self._motion_gen.world_coll_checker
         self._ik = IKSolver(
             IKSolverConfig.load_from_robot_config(robot_cfg, world_cfg, tensor_args=self._tensor_args,
-                                                  collision_cache=cache)
+                                                  collision_cache=cache, world_coll_checker=checker)
         )
         self._robot_world = RobotWorld(
-            RobotWorldConfig.load_from_config(robot_cfg, world_cfg, tensor_args=self._tensor_args)
+            RobotWorldConfig.load_from_config(robot_cfg, world_cfg, tensor_args=self._tensor_args,
+                                              world_collision_checker=checker)
         )
         self._joint_names: list[str] = list(self._motion_gen.kinematics.joint_names)
-        self._world_version_loaded = self.world.version
+        self._world_version_loaded = (self.world.version, 0)
 
     def _refresh_world(self) -> None:
-        if self._world_version_loaded == self.world.version and self.depth_layer is None:
+        # Reload when the explicit world or the depth layer's obstacles changed, not per plan.
+        version = (self.world.version, self.depth_layer.version if self.depth_layer is not None else 0)
+        if self._world_version_loaded == version:
             return
         world_cfg = self.world.to_curobo_world_config()
         if self.depth_layer is not None:
             world_cfg = self.depth_layer.augment(world_cfg)
-        self._motion_gen.update_world(world_cfg)
-        self._ik.update_world(world_cfg)
-        self._robot_world.update_world(world_cfg)
-        self._world_version_loaded = self.world.version
+        self._motion_gen.update_world(world_cfg)         # the shared checker (see _init_curobo)
+        self._world_version_loaded = version
+        self._depth_names_loaded = [c.name for c in (world_cfg.cuboid or []) if str(c.name).startswith("depth_")]
 
     # -- defaults and state -----------------------------------------------
 
@@ -346,7 +356,8 @@ class CuRoboBackend(PlanningBackend):
             r.max_velocity_scaling,
             r.max_acceleration_scaling,
         )
-        result = self._motion_gen.plan_single(start, self._pose(r.target), cfg)
+        with self._suspended(r.allowed_collision_objects):
+            result = self._motion_gen.plan_single(start, self._pose(r.target), cfg)
         self._last_curobo = result
         self._check_result(result)
         return PlanResult(trajectory=self._result_to_trajectory(result))
@@ -367,7 +378,8 @@ class CuRoboBackend(PlanningBackend):
             r.max_velocity_scaling,
             r.max_acceleration_scaling,
         )
-        result = self._motion_gen.plan_single_js(start, goal, cfg)
+        with self._suspended(r.allowed_collision_objects):
+            result = self._motion_gen.plan_single_js(start, goal, cfg)
         self._last_curobo = result
         self._check_result(result)
         return PlanResult(trajectory=self._result_to_trajectory(result))
@@ -376,6 +388,18 @@ class CuRoboBackend(PlanningBackend):
         if not r.waypoints:
             raise PlanningFailure(failure_codes.INVALID_REQUEST, "at least one waypoint is required")
         self._refresh_world()
+        # avoid_collisions False: the straight line is not checked against the world, and the IK
+        # chain must not be pushed around by it either (its IK carries world-collision costs: a
+        # held part inserted beside a seated one jumped between IK branches). Every world
+        # obstacle, depth boxes included, is off for this request; self-collision stays on.
+        if r.avoid_collisions:
+            ids, extra = r.allowed_collision_objects, ()
+        else:
+            ids, extra = tuple(self.world.ids()), tuple(self._depth_names_loaded)
+        with self._suspended(ids, extra):
+            return self._plan_cartesian(r)
+
+    def _plan_cartesian(self, r: PlanCartesianRequest) -> PlanResult:
         step = self._pick(r.eef_step_m, "eef_step_m")
         resolution = self._pick(0.0, "check_resolution_rad")
         start_q = self._start_positions(r.start_state)
@@ -439,9 +463,10 @@ class CuRoboBackend(PlanningBackend):
         self._refresh_world()
         resolution = self._pick(r.check_resolution_rad, "check_resolution_rad")
         states = interpolate_joint_path([[p.positions[i] for i in order] for p in traj.points], resolution)
-        for index, q in states:
-            if not self._state_free(q):
-                return CheckResult(valid=False, first_invalid_index=index, contacts=["(cuRobo reports distance only)"])
+        with self._suspended(r.allowed_collision_objects):
+            for index, q in states:
+                if not self._state_free(q):
+                    return CheckResult(valid=False, first_invalid_index=index, contacts=["(cuRobo reports distance only)"])
         return CheckResult(valid=True)
 
     # -- world -------------------------------------------------------------
@@ -457,6 +482,90 @@ class CuRoboBackend(PlanningBackend):
         n = self.world.remove(object_id)
         return WorldResult(ok=n > 0, message=f"removed {n} record(s)")
 
+    # -- allowed objects, attached objects --------------------------------------------------
+
+    def _records(self, object_id: str) -> list[str]:
+        """The world record names of one object (a multi-primitive object has several)."""
+        return [o.object_id for o in self.world.objects() if o.object_id == object_id or o.object_id.startswith(object_id + "#")]
+
+    @contextlib.contextmanager
+    def _suspended(self, object_ids: Any, extra_names: Any = ()):
+        """The named world objects (and extra_names: raw checker names, e.g. depth boxes) off in
+        the shared collision checker for one request, then on again. Unknown ids (not in the
+        world, or attached) are ignored."""
+        names = [n for oid in (object_ids or ()) for n in self._records(str(oid))] + [str(n) for n in extra_names]
+        checker = self._motion_gen.world_coll_checker
+        off = []
+        try:
+            for n in names:
+                try:
+                    checker.enable_obstacle(n, False)
+                    off.append(n)
+                except Exception:  # noqa: BLE001 - not loaded in the checker: nothing to switch off
+                    pass
+            yield off
+        finally:
+            for n in off:
+                try:
+                    checker.enable_obstacle(n, True)
+                except Exception:  # noqa: BLE001
+                    pass
+
+    def attach_object(self, object_id: str, link_name: str = "") -> WorldResult:
+        from cell_planning_curobo.robot_config import ATTACHED_LINK
+
+        if object_id in self._attached:
+            return WorldResult(ok=True, message=f"{object_id} already attached")
+        if self._attached:
+            raise PlanningFailure(failure_codes.WORLD_ERROR,
+                                  f"already holding {sorted(self._attached)}: detach it first (one attached object)")
+        if link_name and link_name not in (ATTACHED_LINK, str(self.defaults["ee_link"])):
+            raise PlanningFailure(failure_codes.INVALID_REQUEST,
+                                  f"cuRobo attaches to the end effector ({self.defaults['ee_link']}) only")
+        self._refresh_world()
+        names = self._records(object_id)
+        if not names:
+            raise PlanningFailure(failure_codes.WORLD_ERROR,
+                                  f"{object_id} is not in the planning world (sync it first)")
+        start = self._js(self._start_positions(JointState()))
+        ok = self._motion_gen.attach_objects_to_robot(start, names, link_name=ATTACHED_LINK)
+        if not ok:
+            raise PlanningFailure(failure_codes.WORLD_ERROR, f"cuRobo could not attach {object_id}")
+        spheres = self._motion_gen.kinematics.kinematics_config.get_link_spheres(ATTACHED_LINK).clone()
+        for kin in (self._ik.kinematics, self._robot_world.kinematics):
+            kin.kinematics_config.attach_object(sphere_tensor=spheres, link_name=ATTACHED_LINK)
+        # Out of the world: the tracker leaves attached objects alone, and a world reload must not
+        # bring it back as an obstacle around the gripper.
+        self.world.remove(object_id)
+        self._attached[object_id] = names
+        self.attach_version += 1
+        n = int((spheres[:, 3] > 0).sum().item())
+        return WorldResult(ok=True, message=f"attached {object_id} as {n} spheres")
+
+    def detach_object(self, object_id: str) -> WorldResult:
+        from cell_planning_curobo.robot_config import ATTACHED_LINK
+
+        if object_id not in self._attached:
+            return WorldResult(ok=True, message=f"{object_id} was not attached")
+        self._motion_gen.detach_object_from_robot(ATTACHED_LINK)
+        for kin in (self._ik.kinematics, self._robot_world.kinematics):
+            kin.kinematics_config.detach_object(ATTACHED_LINK)
+        del self._attached[object_id]
+        self.attach_version += 1
+        # Back in the world at its pose now (TF): through the registry sync, as the tracker would.
+        try:
+            res = self.sync_collision_objects([object_id])
+            back = object_id in res.synced
+        except PlanningFailure:
+            back = False
+        return WorldResult(ok=True, message=f"detached {object_id}" + ("" if back else " (not re-synced yet: the tracker will)"))
+
+    def attached_ids(self) -> set[str]:
+        return set(self._attached)
+
+    def world_object_ids(self) -> set[str]:
+        return self.world.ids()
+
     def reset_world(self) -> WorldResult:
         """MoveIt's scene back to the baseline (scene_reset.py), then this backend's world rebuilt
         from what is left there: the bringup's own objects (workspace_floor), which it otherwise
@@ -471,7 +580,18 @@ class CuRoboBackend(PlanningBackend):
                                    self._apply, self._svc["apply_planning_scene"], keep)
         except RuntimeError as exc:
             raise PlanningFailure(failure_codes.WORLD_ERROR, str(exc)) from exc
+        if self._attached:
+            from cell_planning_curobo.robot_config import ATTACHED_LINK
+
+            self._motion_gen.detach_object_from_robot(ATTACHED_LINK)
+            for kin in (self._ik.kinematics, self._robot_world.kinematics):
+                kin.kinematics_config.detach_object(ATTACHED_LINK)
+            r["detached"] = sorted(set(r["detached"]) | set(self._attached))
+            self._attached.clear()
+            self.attach_version += 1
         cleared = self.world.clear()
+        if self.depth_layer is not None:
+            self.depth_layer.clear()                 # the scene was reset: what depth saw is gone
         mirrored, skipped = [], []
         for obj in r["kept_objects"]:
             try:
@@ -515,7 +635,7 @@ class CuRoboBackend(PlanningBackend):
             scene = self._call(self._get_scene, _scene_request(), self._svc["get_planning_scene"]).scene
             by_id = {o.id: o for o in scene.world.collision_objects}
             for oid in synced:
-                if oid in by_id:
+                if oid in by_id and oid not in self._attached:      # a held part stays attached
                     self.world.add(self._object_in_planning_frame(by_id[oid]))
         return WorldResult(
             ok=bool(res.success), message=str(res.message), synced=synced,

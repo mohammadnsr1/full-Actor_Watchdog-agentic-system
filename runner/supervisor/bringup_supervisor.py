@@ -85,6 +85,15 @@ class Supervisor:
             self.sim_now = t
             self.sim_max = t if self.sim_max is None or self.jump is not None else max(self.sim_max, t)
 
+    @staticmethod
+    def _backend() -> str:
+        import yaml
+
+        try:
+            return str(((yaml.safe_load((REPO / "config" / "cell.yaml").read_text()) or {}).get("planner") or {}).get("backend", ""))
+        except (OSError, ValueError):
+            return "?"
+
     def say(self, event: str, text: str, **fields: Any) -> None:
         self.log.write(event, **fields)
         print(f"[bringup_supervisor] {text}", file=sys.stderr, flush=True)
@@ -103,6 +112,7 @@ class Supervisor:
         self.child = subprocess.Popen(self.cmd, start_new_session=True)
         self.started_at = time.monotonic()
         self.restarts.append(self.started_at)
+        self.backend = self._backend()          # what this start picks up (cell.yaml may have changed)
         self.say("bringup_started", f"bringup started ({why}), pid {self.child.pid}, planner backend {self.backend}",
                  why=why, pid=self.child.pid, backend=self.backend, cmd=self.cmd)
 

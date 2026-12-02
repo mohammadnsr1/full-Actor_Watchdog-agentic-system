@@ -374,7 +374,8 @@ class MonitorEngine:
         return [monitor.monitor_id for monitor in monitors]
 
     def on_physical_event(
-        self, kind: str, scene_ids: list[str], source: str, confidence: float
+        self, kind: str, scene_ids: list[str], source: str, confidence: float,
+        value: float = 1.0, detail: str = "",
     ) -> None:
         """React to a physical event from the cell (plan-blind, Milestone 5).
 
@@ -400,6 +401,10 @@ class MonitorEngine:
             if self._held_object_id == object_id:
                 self._held_object_id = None
                 self._held_confirmed = False
+        # physical_event monitors (e.g. robot_contact with halt_on_fire): the same fire and halt
+        # path as every other monitor.
+        self._evaluate_feed("physical_event", {"kind": kind, "scene_ids": list(scene_ids), "source": source,
+                                               "confidence": confidence, "value": value, "detail": detail})
         with self.lock:
             conditions = list(self._wake_conditions.values())
         for cond in conditions:

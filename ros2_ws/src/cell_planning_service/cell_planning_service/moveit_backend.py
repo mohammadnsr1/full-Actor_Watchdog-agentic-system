@@ -22,6 +22,7 @@ the message constants.
 
 from __future__ import annotations
 
+import contextlib
 import json
 
 import threading
@@ -30,6 +31,7 @@ from typing import Any
 
 from geometry_msgs.msg import Pose, PoseStamped
 from moveit_msgs.msg import (
+    AttachedCollisionObject,
     BoundingVolume,
     CollisionObject,
     Constraints,
@@ -37,6 +39,7 @@ from moveit_msgs.msg import (
     MotionPlanRequest,
     OrientationConstraint,
     PlanningScene,
+    PlanningSceneComponents,
     PositionConstraint,
     RobotState,
 )
@@ -258,7 +261,8 @@ class MoveItBackend(PlanningBackend):
                 self._pick(r.orientation_tolerance_rad, "orientation_tolerance_rad"),
             )
         ]
-        return PlanResult(trajectory=self._submit(req))
+        with self._suspended(r.allowed_collision_objects):
+            return PlanResult(trajectory=self._submit(req))
 
     def plan_to_joints(self, r: PlanToJointsRequest) -> PlanResult:
         if not r.planning_group or not r.joint_names or len(r.joint_names) != len(r.joint_positions):
@@ -287,7 +291,8 @@ class MoveItBackend(PlanningBackend):
             jc.weight = 1.0
             c.joint_constraints.append(jc)
         req.goal_constraints = [c]
-        return PlanResult(trajectory=self._submit(req))
+        with self._suspended(r.allowed_collision_objects):
+            return PlanResult(trajectory=self._submit(req))
 
     def plan_cartesian(self, r: PlanCartesianRequest) -> PlanResult:
         if not r.planning_group or not r.tip_link or not r.waypoints:
@@ -311,7 +316,8 @@ class MoveItBackend(PlanningBackend):
         srv.max_acceleration_scaling_factor = (
             r.max_acceleration_scaling if 0 < r.max_acceleration_scaling <= 1 else 1.0
         )
-        res = self._call(self._cartesian, srv, self._svc["compute_cartesian_path"])
+        with self._suspended(r.allowed_collision_objects):
+            res = self._call(self._cartesian, srv, self._svc["compute_cartesian_path"])
         code = int(res.error_code.val)
         if code != 1:
             raise PlanningFailure(failure_codes.from_moveit(code), f"MoveItErrorCodes {code}")
@@ -360,15 +366,16 @@ class MoveItBackend(PlanningBackend):
             raise PlanningFailure(failure_codes.INVALID_REQUEST, "planning_group and a non-empty trajectory are required")
         resolution = self._pick(r.check_resolution_rad, "check_resolution_rad")
         states = interpolate_joint_path([list(p.positions) for p in traj.points], resolution)
-        for index, q in states:
-            srv = GetStateValidity.Request()
-            srv.group_name = r.planning_group
-            srv.robot_state.joint_state.name = list(traj.joint_names)
-            srv.robot_state.joint_state.position = q
-            res = self._call(self._validity, srv, self._svc["check_state_validity"])
-            if not res.valid:
-                contacts = sorted({f"{c.contact_body_1}|{c.contact_body_2}" for c in res.contacts})
-                return CheckResult(valid=False, first_invalid_index=index, contacts=contacts)
+        with self._suspended(r.allowed_collision_objects):
+            for index, q in states:
+                srv = GetStateValidity.Request()
+                srv.group_name = r.planning_group
+                srv.robot_state.joint_state.name = list(traj.joint_names)
+                srv.robot_state.joint_state.position = q
+                res = self._call(self._validity, srv, self._svc["check_state_validity"])
+                if not res.valid:
+                    contacts = sorted({f"{c.contact_body_1}|{c.contact_body_2}" for c in res.contacts})
+                    return CheckResult(valid=False, first_invalid_index=index, contacts=contacts)
         return CheckResult(valid=True)
 
     # -- world -------------------------------------------------------------
@@ -410,9 +417,108 @@ class MoveItBackend(PlanningBackend):
         ok = not r["still_attached"] and all(k in keep for k in r["kept"])
         return WorldResult(ok=ok, message=json.dumps({k: r[k] for k in ("detached", "removed", "kept", "still_attached")}))
 
+    # -- allowed objects, attached objects -------------------------------------------------
+
+    def _scene(self, components: int) -> Any:
+        req = GetPlanningScene.Request()
+        req.components.components = components
+        return self._call(self._get_scene, req, self._svc["get_planning_scene"]).scene
+
+    def _apply_diff(self, diff: PlanningScene, what: str) -> None:
+        srv = ApplyPlanningScene.Request()
+        srv.scene = diff
+        if not self._call(self._apply, srv, self._svc["apply_planning_scene"]).success:
+            raise PlanningFailure(failure_codes.WORLD_ERROR, f"apply_planning_scene refused {what}")
+
+    @contextlib.contextmanager
+    def _suspended(self, object_ids: Any):
+        """The named world objects out of move_group's scene for one request, then back with the
+        geometry and pose they had. Ids not in the world (unknown, attached) are ignored. The
+        service server's lock keeps the world tracker from re-adding them meanwhile."""
+        ids = {str(o) for o in (object_ids or ()) if str(o)}
+        saved: list[CollisionObject] = []
+        if ids:
+            scene = self._scene(PlanningSceneComponents.WORLD_OBJECT_NAMES | PlanningSceneComponents.WORLD_OBJECT_GEOMETRY)
+            saved = [o for o in scene.world.collision_objects if o.id in ids]
+            if saved:
+                diff = PlanningScene()
+                diff.is_diff = True
+                for o in saved:
+                    rm = CollisionObject()
+                    rm.id, rm.header = o.id, o.header
+                    rm.operation = CollisionObject.REMOVE
+                    diff.world.collision_objects.append(rm)
+                self._apply_diff(diff, "suspending allowed objects")
+        try:
+            yield [o.id for o in saved]
+        finally:
+            if saved:
+                diff = PlanningScene()
+                diff.is_diff = True
+                for o in saved:
+                    o.operation = CollisionObject.ADD
+                    diff.world.collision_objects.append(o)
+                try:
+                    self._apply_diff(diff, "restoring allowed objects")
+                except PlanningFailure:
+                    pass        # the world tracker re-adds tracked objects on its next tick
+
+    def attach_object(self, object_id: str, link_name: str = "") -> WorldResult:
+        link = link_name or str(self.defaults.get("ee_link", ""))
+        if not object_id or not link:
+            raise PlanningFailure(failure_codes.INVALID_REQUEST, "object_id and an end-effector link are required")
+        if object_id in self.attached_ids():
+            return WorldResult(ok=True, message=f"{object_id} already attached")
+        if object_id not in self.world_object_ids():
+            raise PlanningFailure(failure_codes.WORLD_ERROR, f"{object_id} is not in the planning world (sync it first)")
+        a = AttachedCollisionObject()
+        a.link_name = link
+        a.object.id = object_id
+        a.object.operation = CollisionObject.ADD          # an existing world object, moved onto the link
+        a.touch_links = [str(t) for t in (self.defaults.get("attach_touch_links") or [])]
+        diff = PlanningScene()
+        diff.is_diff = True
+        diff.robot_state.is_diff = True
+        diff.robot_state.attached_collision_objects = [a]
+        self._apply_diff(diff, f"attaching {object_id}")
+        return WorldResult(ok=True, message=f"attached {object_id} to {link}")
+
+    def detach_object(self, object_id: str) -> WorldResult:
+        scene = self._scene(PlanningSceneComponents.ROBOT_STATE_ATTACHED_OBJECTS)
+        held = [a for a in scene.robot_state.attached_collision_objects if a.object.id == object_id]
+        if not held:
+            return WorldResult(ok=True, message=f"{object_id} was not attached")
+        d = AttachedCollisionObject()
+        d.link_name = held[0].link_name
+        d.object.id = object_id
+        d.object.operation = CollisionObject.REMOVE       # MoveIt puts it back into the world
+        diff = PlanningScene()
+        diff.is_diff = True
+        diff.robot_state.is_diff = True
+        diff.robot_state.attached_collision_objects = [d]
+        self._apply_diff(diff, f"detaching {object_id}")
+        return WorldResult(ok=True, message=f"detached {object_id}")
+
+    def attached_ids(self) -> set[str]:
+        scene = self._scene(PlanningSceneComponents.ROBOT_STATE_ATTACHED_OBJECTS)
+        return {a.object.id for a in scene.robot_state.attached_collision_objects}
+
+    def world_object_ids(self) -> set[str]:
+        return {o.id for o in self._scene(PlanningSceneComponents.WORLD_OBJECT_NAMES).world.collision_objects}
+
     def sync_collision_objects(self, object_ids: list[str]) -> WorldResult:
+        # A held part stays attached: never synced back into the world around the gripper (MoveIt
+        # may also take an ADD of an attached id as a detach). Empty = every registry object,
+        # which would include it: refused while holding one.
+        held = self.attached_ids()
+        if held and not object_ids:
+            raise PlanningFailure(failure_codes.INVALID_REQUEST,
+                                  f"holding {sorted(held)}: name the objects to sync (an empty list means all)")
+        wanted = [o for o in object_ids if o not in held]
+        if object_ids and not wanted:
+            return WorldResult(ok=True, message="nothing to sync: all named objects are attached", skipped=list(object_ids))
         srv = SyncSceneObjects.Request()
-        srv.object_ids = list(object_ids)
+        srv.object_ids = wanted                      # empty: every registry object
         res = self._call(self._sync, srv, self._svc["sync_scene_objects"])
         return WorldResult(
             ok=bool(res.success),

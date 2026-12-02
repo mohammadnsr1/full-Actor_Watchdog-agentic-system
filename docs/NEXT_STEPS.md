@@ -1,6 +1,6 @@
 # Next steps
 
-Updated 2026-11-30 (evening). Current state and what to do next; kept current as we go.
+Updated 2026-12-02. Current state and what to do next; kept current as we go.
 How it fits together: `docs/ARCHITECTURE.md`. How we got here: `docs/PROGRESS.md`.
 The executor-baseline plan and decisions: `docs/EXECUTOR_BASELINE.md`.
 
@@ -135,16 +135,111 @@ and `study_summary.py` counts a session that never called the platform as unprov
   jump -> restart, exit -> restart, Ctrl-C -> stops the bringup and itself.
 - In-hand slip during an insert is the WatchDog's to catch (Mohammad): no template change.
 
+**Live, 2026-12-02: planners on cuRobo and MoveIt, resets, supervisor.**
+- cuRobo plan-given: **seed 0 4/4** (0.3-1.4 mm), **seed 1 4/4** (0.3-1.3 mm), **seed 2 4/4**
+  (0.3-1.6 mm; MoveIt placed 3/4 on this seed). MoveIt after the changes: seed 0 4/4.
+- Reset of the planning world: a junk box left in cuRobo's world was cleared by the next
+  episode's `reset_world` (`curobo_cleared` 2, world back to `workspace_floor`); one left in
+  MoveIt's scene was removed (`removed: [junk_box_reset_test]`).
+- The supervisor, all three paths live: stage reload -> restart 9-11 s later (sim time
+  575 -> 0 s); planning node dead -> restart after 60 s; launch stopped -> restart after 5 s.
+  The planning service is back about 20-25 s after a restart. A reload leaves Isaac paused:
+  press play (`{"command":"timeline","params":{"action":"play"}}`) or the supervisor waits.
+- Fixed on the way:
+  - DDS discovery in a fresh process can take more than 2 s in this graph (about 30 nodes):
+    the arm and gripper clients now wait up to 15 s to find their action servers and services
+    (`discovery_wait_s`; at once when found), and the runner re-checks health until healthy
+    within its 20 s (it judged `/joint_states` the moment `/clock` arrived). Both had failed
+    episodes before the first motion.
+  - cuRobo's world was empty after a bringup restart until the first `reset_world` (plans
+    ignored the table): the node now mirrors `keep_world_objects` from MoveIt's scene at start.
+  - The supervisor logged the backend it started with; it now re-reads `cell.yaml` each start
+    (takes effect at the next supervisor start).
+- **RViz per backend**: `planner.backend: curobo` opens `cell_planning_curobo/rviz/curobo.rviz`
+  (cuRobo's collision spheres at the live joints, its collision world, the last plan's goal,
+  TCP path and status line, the planned trajectory animated; MoveIt's scene as an unticked
+  comparison; no MotionPlanning panel, which plans with OMPL through move_group). `moveit` keeps
+  MoveIt's. Topics `/cell/planning/curobo/{world, robot_spheres, plan, display_trajectory}`
+  (`cell_planning_curobo/viz.py`, `planner.curobo.viz.enabled`, default on). A first version
+  aborted the planning node: integer marker colors pass Python but fail rosidl's C conversion.
+
+**Live, 2026-12-02 (later)**: MoveIt seed 0 4/4 with a junk box removed by its reset; stage
+reload on MoveIt -> supervisor restart in 11 s; seed 1 after it: OMPL failed u_brown's pick
+(0/4), the rerun on the same bringup planned all 12 steps and placed 3/4 (`inverted_u_yellow`
+25.9 mm high, 5.7 deg: the same failure as MoveIt's seed 2; never on cuRobo).
+**cuRobo is the default backend** (Mohammad).
+
+## The live world (built 2026-12-02; Mohammad chose layer 1 + the WatchDog for hits)
+
+Mohammad: a planning world that stays current (known objects at their real poses, unknown ones
+from depth, sim and hardware the same code); if the arm hits something during motion the
+WatchDog catches it as an event, through the existing halt path. Plans name what they may
+touch (`allowed_collision_objects`); the executor agent's study sessions plan against this
+world too (both conditions).
+- Messages: `allowed_collision_objects` on PlanToPose/PlanToJoints/PlanCartesian/
+  CheckTrajectory; `AttachObject.srv` (`<ns>/attach_object`, attach or detach).
+- Both backends: allowed objects are off for that request only (cuRobo: `enable_obstacle` on
+  one shared collision checker for MotionGen, IK and RobotWorld; MoveIt: taken out of the scene
+  and put back); attach/detach (cuRobo: the held part as 48 spheres on an `attached_object`
+  link, copied to every kinematics model; MoveIt: AttachedCollisionObject with the RG2 touch
+  links). Every backend call runs under one service lock; 8 executor threads.
+- `cell_planning_service/world_tracker.py` in both nodes: every 0.2 s, base1 and the parts
+  resynced when missing or moved > 1 mm / 0.5 deg (`/get_object_poses`: Isaac ground truth in
+  sim, pose estimates on hardware); held parts left alone; attach on `part_lifted`, detach on
+  `part_released` when a planner did not; `static_objects` (the robot's mount, the linear rail,
+  the cable chain, two end pieces: boxes read from the stage) kept present like the floor.
+- cuRobo depth layer rewritten (`depth_obstacles.py`, on: `planner.depth_obstacles`): frame
+  placed with TF at its own stamp, the robot's spheres at that time (held part included) and
+  known objects cut out, the robot's base excluded, a hit/miss voxel score (seen ~3 frames
+  before it counts, gone ~10 frames after), clusters as cuboids `depth_<n>`; red in RViz.
+  Straight lines with `avoid_collisions` false switch every world obstacle off in the IK chain
+  too (a held part inserted beside a seated one made the IK jump).
+- The plan-given template attaches after the grasp, detaches after the release, names its
+  allowed objects; free moves are checked against the world, straight segments stay unchecked.
+- `robot_contact` / `robot_contact_ended` physical events: Isaac contact reports on the arm and
+  RG2 bodies (not the pads, not the base) against anything outside the robot, relayed on
+  `/cell/robot_contacts`; the WatchDog's new `physical_event` monitor fires on any kinds, with
+  halt_on_fire through the existing halt path. Hardware: from the UR flange wrench and
+  protective stops, not built.
+- Found on the way: (1) **the scene reset never held the arm at home**: Isaac's joint-command
+  subscriber keeps the last `/joint_command` and the controller re-applies it, so the arm drove
+  back to where the last trajectory ended (one MoveIt plan had wound wrist_1 to 4.19 rad, from
+  which cuRobo cannot plan home); the reset now writes home into that subscriber, and
+  `verify_reset` checks the arm (0.02 rad). (2) **Kit re-used stale `.pyc` on reload**: server
+  edits since 11-30 19:01 had not been running; `start_in_script_editor.py` now deletes the
+  Kit-version bytecode of `isaac/` before reloading. (3) **Isaac drew the robot's instanced
+  link visuals at the world origin** (the upper arm and forearm lay on the table while the
+  wrist floated, in the viewport and in camera2's RGB and depth, so the WatchDog's camera saw
+  it too; physics, USD and Fabric transforms were right): the command server makes the robot's
+  `visuals` non-instanced in the session layer, only with the timeline stopped: in
+  `reload_stage` before Play, and at server start when stopped (done while playing, PhysX
+  re-parsed the robot and homing failed with "physics tensor entity is not valid" until a
+  stop/play). Runtime only; `health` reports `robot_visuals_uninstanced` (14). After an Isaac
+  start, run `reload_stage` once (or start the server before pressing Play). (4) The contact relay never re-enabled contact
+  reports after a command-server restart (`contacts_poll` answers ok with enabled false): it
+  does now. (5) cuRobo locked the RG2 half closed (the converter's 0): it is locked fully open
+  now (`RG2_LOCKED_OPEN`), so the model matches the gripper in transit (the depth self-filter
+  had missed the real open finger). With these the depth layer reports 0 obstacles in the
+  static scene. (6) The depth layer's GPU self-filter ran beside planning and broke a cuRobo
+  CUDA-graph recording (first straight-line plan after a restart: cudaErrorStreamCaptureInvalidated);
+  side GPU work (depth, sphere display) now only runs when the planning-service lock is free.
+- robot_contact live: 15 events over seeds 0-2, all the RG2 inner knuckles brushing the part
+  being grasped at ~0 impulse (expected contact, not a hit); a halting WatchDog monitor on
+  robot_contact has to allow the part in hand.
+- **Final live test (2026-12-02, after Mohammad's full restart)**: reset holds the arm at home
+  (verify 1e-6 rad), camera2 shows the whole robot, the depth layer reports 0 obstacles in the
+  static scene, world = floor + 5 static boxes + base1 + 4 parts; **plan-given seeds 0, 1, 2 on
+  cuRobo with the live world (tracking, attach/detach, depth): 4/4, 4/4, 4/4** (0.3-1.4 mm,
+  <= 0.43 deg); 22 robot_contact events, all RG2 inner knuckles on the part being grasped at 0
+  impulse. Records `final3-curobo-s{0,1,2}`.
+
 ## Next on the sim side
 
-1. Mohammad: stop the running bringup and start it under the supervisor (`planner.backend` is
-   `curobo` now): `python3 runner/supervisor/bringup_supervisor.py`.
-2. Live: plan-given seeds 0-2 on cuRobo (each episode now shows `planner_reset`); a junk
-   collision object left in the planning world, cleared by the next episode's reset; a stage
-   reload mid-run, after which the supervisor restarts the bringup and the next episode plans.
-   The same on MoveIt.
-3. A consult session that reaches an evaluation (`WALL_S=7200`), then H with the panel.
-4. The study: 8 h sessions per condition. Not built: WatchDog session rotation, egress allowlist.
+1. Depth layer with a real unknown object (an intruder box in the arm's path) and a WatchDog
+   episode with a physical_event monitor on robot_contact (allowing the part in hand).
+2. A consult session that reaches an evaluation (`WALL_S=7200`), then H with the panel.
+3. The study: 8 h sessions per condition. Not built: WatchDog session rotation, egress allowlist.
+4. cuRobo trajectory timing (slower than MoveIt's at the same scaling).
 
 ## Run on the cell
 

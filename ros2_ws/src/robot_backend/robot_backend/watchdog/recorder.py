@@ -647,7 +647,8 @@ class EvidenceRecorder:
                 payload = record["payload"]
                 try:
                     self.engine.on_physical_event(
-                        kind, list(payload["scene_ids"]), str(payload["source"]), float(payload["confidence"])
+                        kind, list(payload["scene_ids"]), str(payload["source"]), float(payload["confidence"]),
+                        float(payload.get("value", 1.0)), str(payload.get("detail", "")),
                     )
                 except Exception as exc:
                     self._log_warn(f"WatchDog engine physical hook failed: {exc}")

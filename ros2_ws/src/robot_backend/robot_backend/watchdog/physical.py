@@ -33,6 +33,8 @@ PHYSICAL_EVENT_KINDS: tuple[str, ...] = (
     "motion_started",
     "motion_stopped",
     "workspace_object_appeared",
+    "robot_contact",
+    "robot_contact_ended",
 )
 
 EPISODE_END_EVENT_TYPE = "episode_end"

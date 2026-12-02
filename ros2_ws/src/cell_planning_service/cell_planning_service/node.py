@@ -76,7 +76,12 @@ class PlanningServiceNode(Node):
         platform = load_platform_config(repo_root=path.parent.parent if path else None)
         namespace = str(planner.get("service_namespace") or platform.service("planning_namespace"))
         joint_state_topic = str(planner.get("joint_state_topic") or platform.topic("joint_states"))
-        moveit_defaults["keep_world_objects"] = list(planner.get("keep_world_objects") or [])
+        from cell_planning_service.world_tracker import static_ids
+
+        moveit_defaults["keep_world_objects"] = list(planner.get("keep_world_objects") or []) + static_ids(planner)
+        # attach_object: the end effector and the links a held part may touch (the gripper's)
+        moveit_defaults["ee_link"] = platform.frame("tcp")
+        moveit_defaults["attach_touch_links"] = list(planner.get("attach_touch_links") or [])
         moveit_defaults["services"] = {
             key: platform.service(key)
             for key in ("plan_kinematic_path", "compute_cartesian_path", "check_state_validity",
@@ -97,6 +102,9 @@ class PlanningServiceNode(Node):
         self.get_logger().info(
             f"planning service up: backend=moveit namespace={namespace} config={path}"
         )
+        from cell_planning_service.world_tracker import start_tracking
+
+        self.tracker = start_tracking(self, self.backend, self.server, planner, platform, group)
 
 
 class _RclpyLoggerAdapter:
@@ -122,7 +130,7 @@ def main(args: list[str] | None = None) -> int:
     node = None
     try:
         node = PlanningServiceNode()
-        executor = MultiThreadedExecutor(num_threads=4)
+        executor = MultiThreadedExecutor(num_threads=8)  # headroom: calls queue on the server lock while one waits on a nested service
         executor.add_node(node)
         executor.spin()
     except KeyboardInterrupt:
