@@ -44,6 +44,7 @@ class FollowJointTrajectoryMotion(MotionBackend):
         platform: PlatformConfig,
         callback_group: Any = None,
         server_wait_s: float = 2.0,
+        discovery_wait_s: float = 15.0,
     ) -> None:
         from control_msgs.action import FollowJointTrajectory
         from rclpy.action import ActionClient
@@ -56,6 +57,10 @@ class FollowJointTrajectoryMotion(MotionBackend):
         self.joint_state_topic = platform.topic("joint_states")
         self.arm_joints = platform.joints("arm")
         self.server_wait_s = server_wait_s
+        # Finding the action server (and the cancel service) in the ROS graph: a planner process
+        # sends its first goal about a second after it starts, and DDS discovery in the cell's
+        # graph (some 30 nodes) can take longer than server_wait_s. Returns at once when found.
+        self.discovery_wait_s = max(discovery_wait_s, server_wait_s)
         self._FJT = FollowJointTrajectory
         self._client = ActionClient(node, FollowJointTrajectory, self.action_name, callback_group=callback_group)
         self._cancel_client: Any = None
@@ -100,7 +105,7 @@ class FollowJointTrajectoryMotion(MotionBackend):
 
     def execute(self, trajectory: Any, timeout_s: float | None = None) -> MotionResult:
         started = time.monotonic()
-        if not self._client.wait_for_server(timeout_sec=self.server_wait_s):
+        if not self._client.wait_for_server(timeout_sec=self.discovery_wait_s):
             return MotionResult(MOTION_UNAVAILABLE, f"action server {self.action_name} not available")
         if list(trajectory.joint_names) != self.arm_joints:
             return MotionResult(
@@ -187,7 +192,7 @@ class FollowJointTrajectoryMotion(MotionBackend):
 
         if self._cancel_client is None:
             self._cancel_client = self.node.create_client(CancelGoal, self._cancel_service, callback_group=self._cb_group)
-        if not self._cancel_client.wait_for_service(timeout_sec=self.server_wait_s):
+        if not self._cancel_client.wait_for_service(timeout_sec=self.discovery_wait_s):
             return CancelResult(ok=False, goals_cancelled=None, detail="cancel service not available", target=self._cancel_service)
         req = CancelGoal.Request()
         req.goal_info = GoalInfo()  # all-zero uuid and stamp: cancel everything

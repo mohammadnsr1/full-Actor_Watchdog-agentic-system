@@ -11,6 +11,7 @@ with, or carry a pose in that frame; the service does no TF here.
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -117,44 +118,55 @@ def _rotate(q, v):
 
 
 class World:
-    """Mutable set of WorldObject keyed by object id (prefix match on removal)."""
+    """Mutable set of WorldObject keyed by object id (prefix match on removal). Thread-safe:
+    service calls, the startup baseline mirror and the visualization run on different threads."""
 
     def __init__(self, planning_frame: str) -> None:
         self.planning_frame = planning_frame
         self._objects: dict[str, WorldObject] = {}
+        self._lock = threading.RLock()
         self.version = 0
 
     def add(self, obj: CollisionObject) -> list[str]:
         records = from_collision_object(obj, self.planning_frame)
-        self.remove(obj.id)
-        for rec in records:
-            self._objects[rec.object_id] = rec
-        self.version += 1
+        with self._lock:
+            self.remove(obj.id)
+            for rec in records:
+                self._objects[rec.object_id] = rec
+            self.version += 1
         return [r.object_id for r in records]
 
     def remove(self, object_id: str) -> int:
-        keys = [k for k in self._objects if k == object_id or k.startswith(object_id + "#")]
-        for k in keys:
-            del self._objects[k]
-        if keys:
-            self.version += 1
+        with self._lock:
+            keys = [k for k in self._objects if k == object_id or k.startswith(object_id + "#")]
+            for k in keys:
+                del self._objects[k]
+            if keys:
+                self.version += 1
         return len(keys)
 
     def clear(self) -> int:
-        n = len(self._objects)
-        self._objects.clear()
-        self.version += 1
+        with self._lock:
+            n = len(self._objects)
+            self._objects.clear()
+            self.version += 1
         return n
 
+    def ids(self) -> set[str]:
+        """Object ids as added (a multi-primitive object's records share the id before '#')."""
+        with self._lock:
+            return {k.split("#", 1)[0] for k in self._objects}
+
     def objects(self) -> list[WorldObject]:
-        return list(self._objects.values())
+        with self._lock:
+            return list(self._objects.values())
 
     def to_curobo_world_config(self) -> Any:
         """Build a curobo WorldConfig (imports cuRobo lazily)."""
         from curobo.geom.types import Cuboid, Cylinder, Mesh, Sphere, WorldConfig  # type: ignore
 
         cuboids, spheres, cylinders, meshes = [], [], [], []
-        for o in self._objects.values():
+        for o in self.objects():
             if o.kind == "cuboid":
                 cuboids.append(Cuboid(name=o.object_id, pose=list(o.pose), dims=list(o.dims)))
             elif o.kind == "sphere":

@@ -434,7 +434,12 @@ def main(argv: list[str] | None = None) -> int:
         deadline = time.monotonic() + 20.0
         while has_sim_clock and rn.sim_now() is None and time.monotonic() < deadline:
             time.sleep(0.2)
+        # /joint_states is discovered on its own and can come a second or two after /clock:
+        # re-check until healthy or the same deadline (24/7 runs start a fresh runner per episode).
         health = rn.backends.scene.health()
+        while not health.ok and time.monotonic() < deadline:
+            time.sleep(0.5)
+            health = rn.backends.scene.health()
         manifest["scene_health"] = {"ok": health.ok, "checks": health.checks}
         cs = (health.checks.get("command_server") or {}).get("response") or {}
         manifest["versions"] = cs.get("version")

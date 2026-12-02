@@ -93,6 +93,8 @@ class CuRoboBackend(PlanningBackend):
         self._joint_state: JointState | None = None
         self.world = World(planning_frame)
         self._world_version_loaded = -1
+        self._callback_group = callback_group
+        self._last_curobo: Any = None          # the last MotionGen result (viz.py reads it)
         kw = {"callback_group": callback_group} if callback_group is not None else {}
         services = self.defaults.get("services") or {}
         missing = [k for k in _SERVICE_KEYS if not services.get(k)]
@@ -345,6 +347,7 @@ class CuRoboBackend(PlanningBackend):
             r.max_acceleration_scaling,
         )
         result = self._motion_gen.plan_single(start, self._pose(r.target), cfg)
+        self._last_curobo = result
         self._check_result(result)
         return PlanResult(trajectory=self._result_to_trajectory(result))
 
@@ -365,6 +368,7 @@ class CuRoboBackend(PlanningBackend):
             r.max_acceleration_scaling,
         )
         result = self._motion_gen.plan_single_js(start, goal, cfg)
+        self._last_curobo = result
         self._check_result(result)
         return PlanResult(trajectory=self._result_to_trajectory(result))
 
@@ -478,6 +482,23 @@ class CuRoboBackend(PlanningBackend):
         return WorldResult(ok=ok, message=json.dumps({**{k: r[k] for k in ("detached", "removed", "kept", "still_attached")},
                                                       "curobo_cleared": cleared, "curobo_world": mirrored,
                                                       "curobo_skipped": skipped}))
+
+    def mirror_baseline(self) -> list[str]:
+        """At startup: copy the bringup's own objects (keep_world_objects: workspace_floor) from
+        MoveIt's scene into this world, without touching anything else. Before this the world is
+        empty, and a plan made after a bringup restart but before the next reset_world would ignore
+        the table. Returns the keep ids still missing (the node retries until none are)."""
+        from cell_planning_service.scene_reset import DEFAULT_KEEP
+
+        keep = set(self.defaults.get("keep_world_objects") or DEFAULT_KEEP)
+        missing = keep - self.world.ids()
+        if not missing:
+            return []
+        scene = self._call(self._get_scene, _scene_request(), self._svc["get_planning_scene"]).scene
+        for obj in scene.world.collision_objects:
+            if obj.id in missing:
+                self.world.add(self._object_in_planning_frame(obj))
+        return sorted(keep - self.world.ids())
 
     def sync_collision_objects(self, object_ids: list[str]) -> WorldResult:
         """Delegate to the registry owner, then mirror MoveIt's world here.

@@ -103,7 +103,33 @@ def main(args: list[str] | None = None) -> int:
         rclpy.shutdown()
         return 2
     namespace = str(planner.get("service_namespace") or platform.service("planning_namespace"))
+    # What cuRobo sees, for RViz (rviz/curobo.rviz): planner.curobo.viz.enabled (default on).
+    viz_cfg = dict(curobo_cfg.get("viz", {}) or {})
+    if viz_cfg.get("enabled", True):
+        try:
+            from cell_planning_curobo.viz import CuRoboViz
+
+            CuRoboViz(node, backend, namespace, viz_cfg).attach()
+        except Exception as exc:  # noqa: BLE001 - the picture is optional, planning is not
+            node.get_logger().warning(f"cuRobo visualization off: {exc}")
     PlanningServiceServer(node, backend, namespace=namespace, callback_group=group)
+
+    # The bringup's own objects (workspace_floor) into cuRobo's world as soon as MoveIt has them:
+    # otherwise only reset_world brings them in, and a restarted bringup plans without the table.
+    def _mirror_baseline() -> None:
+        try:
+            missing = backend.mirror_baseline()
+        except Exception as exc:  # noqa: BLE001 - move_group not up yet: next tick
+            node.get_logger().info(f"cuRobo world baseline not mirrored yet: {exc}", throttle_duration_sec=30.0)
+            return
+        if missing:
+            node.get_logger().info(f"cuRobo world baseline: waiting for {missing} in MoveIt's scene",
+                                   throttle_duration_sec=30.0)
+            return
+        node.get_logger().info(f"cuRobo world baseline mirrored: {sorted(backend.world.ids())}")
+        mirror_timer.cancel()
+
+    mirror_timer = node.create_timer(5.0, _mirror_baseline, callback_group=group)
     node.get_logger().info(f"planning service up: backend=curobo namespace={namespace} config={path}")
     executor = MultiThreadedExecutor(num_threads=4)
     executor.add_node(node)

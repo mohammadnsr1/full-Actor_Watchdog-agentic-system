@@ -118,3 +118,16 @@ def test_self_collision_ignores_and_fixed_mount():
     assert all(m not in kin["collision_link_names"] for m in FIXED_MOUNT_LINKS)
     assert "base_link" not in kin["collision_spheres"] and "base_link" not in ign
     assert all("base_link" not in v for v in ign.values())
+
+
+def test_ids_strip_primitive_suffix():
+    from cell_planning_curobo.world import World
+
+    w = World("base_link")
+    w.add(_box("floor"))
+    o = _box("two")
+    o.primitives.append(o.primitives[0])
+    o.primitive_poses.append(o.primitive_poses[0])
+    w.add(o)
+    assert w.ids() == {"floor", "two"}
+    assert len(w.objects()) == 3

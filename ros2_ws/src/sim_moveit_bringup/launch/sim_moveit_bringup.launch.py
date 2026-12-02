@@ -184,6 +184,25 @@ def _write_manifest(session_dir: Path, context, recorded_topics, images_recorded
     return LogInfo(msg=f"Session manifest written to {session_dir / 'manifest.json'}")
 
 
+def _rviz_config_for_backend(cell_config_path: str) -> str:
+    """MoveIt's RViz (MotionPlanning panel, OMPL through move_group) for planner.backend moveit;
+    cuRobo's (its collision spheres, world, last plan and trajectory, cell_planning_curobo/
+    rviz/curobo.rviz) for curobo. Falls back to MoveIt's when cuRobo's is not installed."""
+    from ament_index_python.packages import get_package_share_directory
+
+    moveit_cfg = str(Path(get_package_share_directory("ur5e_moveit_config")) / "rviz" / "moveit.rviz")
+    try:
+        from cell_planning_service.cell_config import load_cell_config, planner_section
+
+        config, _ = load_cell_config(cell_config_path or None)
+        backend = str(planner_section(config).get("backend", "")).strip().lower() if config else ""
+        if backend == "curobo":
+            return str(Path(get_package_share_directory("cell_planning_curobo")) / "rviz" / "curobo.rviz")
+    except Exception:  # noqa: BLE001 - any doubt: MoveIt's view
+        pass
+    return moveit_cfg
+
+
 def _launch_setup(context):
     use_sim_time = LaunchConfiguration("use_sim_time")
     launch_rviz = LaunchConfiguration("launch_rviz")
@@ -232,6 +251,7 @@ def _launch_setup(context):
     workspace_floor_max_y = LaunchConfiguration("workspace_floor_max_y")
 
     ur5e_launch_dir = PathJoinSubstitution([FindPackageShare("ur5e_moveit_config"), "launch"])
+    rviz_config = _rviz_config_for_backend(cell_config_path.perform(context).strip())
     bridge_launch_dir = PathJoinSubstitution([FindPackageShare("isaac_trajectory_bridge"), "launch"])
     sim_bringup_launch_dir = PathJoinSubstitution([FindPackageShare("sim_moveit_bringup"), "launch"])
     orchestrator_launch_dir = PathJoinSubstitution([FindPackageShare("cell_orchestrator"), "launch"])
@@ -341,7 +361,7 @@ def _launch_setup(context):
             PythonLaunchDescriptionSource(
                 PathJoinSubstitution([ur5e_launch_dir, "moveit_rviz.launch.py"])
             ),
-            launch_arguments={"use_sim_time": use_sim_time}.items(),
+            launch_arguments={"use_sim_time": use_sim_time, "rviz_config": rviz_config}.items(),
             condition=IfCondition(launch_rviz),
         ),
         IncludeLaunchDescription(

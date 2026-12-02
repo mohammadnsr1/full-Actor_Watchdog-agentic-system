@@ -32,7 +32,8 @@ from cell_platform_interfaces.types import GripperReading, GripperResult
 
 
 class SimRG2Gripper(GripperBackend):
-    def __init__(self, node: Any, platform: PlatformConfig, callback_group: Any = None, server_wait_s: float = 2.0) -> None:
+    def __init__(self, node: Any, platform: PlatformConfig, callback_group: Any = None, server_wait_s: float = 2.0,
+                 discovery_wait_s: float = 15.0) -> None:
         from isaac_trajectory_bridge_interfaces.action import GripperGuardedMove
         from rclpy.action import ActionClient
         from sensor_msgs.msg import JointState
@@ -42,6 +43,9 @@ class SimRG2Gripper(GripperBackend):
         self.node = node
         self.platform = platform
         self.server_wait_s = server_wait_s
+        # Finding the services and the action in the ROS graph (a fresh planner process can take
+        # longer than server_wait_s to discover them); returns at once when found.
+        self.discovery_wait_s = max(discovery_wait_s, server_wait_s)
         self._cb = callback_group
         self._Trigger = Trigger
         self._Guarded = GripperGuardedMove
@@ -116,7 +120,7 @@ class SimRG2Gripper(GripperBackend):
         return self._guarded_move(float(width_m), force, mode, timeout_s)
 
     def _trigger(self, client: Any, label: str, timeout_s: float | None) -> GripperResult:
-        if not client.wait_for_service(timeout_sec=self.server_wait_s):
+        if not client.wait_for_service(timeout_sec=self.discovery_wait_s):
             return GripperResult(False, stop_reason="unavailable", detail=f"{label} service not available")
         response = _wait(client.call_async(self._Trigger.Request()), timeout_s or 30.0)
         if response is None:
@@ -125,7 +129,7 @@ class SimRG2Gripper(GripperBackend):
         return GripperResult(bool(response.success), stop_reason=label, final_width_m=reading.width_m, final_effort=reading.effort, detail=str(response.message))
 
     def _guarded_move(self, width_m: float, force: float | None, mode: str, timeout_s: float | None) -> GripperResult:
-        if not self._guarded.wait_for_server(timeout_sec=self.server_wait_s):
+        if not self._guarded.wait_for_server(timeout_sec=self.discovery_wait_s):
             return GripperResult(False, stop_reason="unavailable", detail="guarded_move action not available")
         goal = self._Guarded.Goal()
         goal.target_width_m = float(width_m)

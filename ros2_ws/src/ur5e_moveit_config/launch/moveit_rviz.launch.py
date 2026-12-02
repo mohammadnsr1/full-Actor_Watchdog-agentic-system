@@ -21,10 +21,16 @@ def generate_launch_description():
     moveit_parameters = planning_context.get_moveit_parameters()
 
     use_sim_time = LaunchConfiguration("use_sim_time")
-    rviz_config = Path(get_package_share_directory("ur5e_moveit_config")) / "rviz" / "moveit.rviz"
+    rviz_config = LaunchConfiguration("rviz_config")
+    default_config = Path(get_package_share_directory("ur5e_moveit_config")) / "rviz" / "moveit.rviz"
 
     return LaunchDescription(
         [
+            DeclareLaunchArgument(
+                "rviz_config",
+                default_value=str(default_config),
+                description="RViz config file (sim_moveit_bringup passes cuRobo's when planner.backend is curobo).",
+            ),
             DeclareLaunchArgument(
                 "use_sim_time",
                 default_value="false",
@@ -35,7 +41,7 @@ def generate_launch_description():
                 executable="rviz2",
                 name="rviz2",
                 output="screen",
-                arguments=["-d", str(rviz_config)],
+                arguments=["-d", rviz_config],
                 parameters=[
                     moveit_parameters,
                     {"use_sim_time": use_sim_time},
