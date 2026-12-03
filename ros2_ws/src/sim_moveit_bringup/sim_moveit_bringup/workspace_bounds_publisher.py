@@ -14,13 +14,12 @@ the whole cell: outside it, "the planner might route below the table" is not a
 reachable failure, so extra slab is pure bulk in the RViz view and extra
 collision-check surface. It spans from `top_z` down by `thickness_m`.
 
-`top_z` defaults BELOW the true bench top rather than flush with it. base2 and
-every unpicked part rest on the bench, so a flush slab is tangent to all of
-them and FCL reports the scene in collision before anything moves; the same
-goes for base_link, which sits at world origin. A few millimetres of give is
-cheaper than an ACM pair per registry object and the planner cannot
-meaningfully exploit it. `allowed_links` remains as a safety net for cells
-that raise `top_z` back to the mount plane.
+`top_z` sits a few millimetres BELOW the true table top rather than flush with
+it (the launch passes 0.002 for the sim cell's table at 0.005). base1 and every
+unpicked part rest on the table, so a flush slab is tangent to a held part at
+grasp and release. A few millimetres of give is cheaper than an ACM pair per
+registry object and the planner cannot meaningfully exploit it. `allowed_links`
+remains as a safety net for cells whose base_link sits on the table.
 
 The box is re-asserted on a timer rather than published once. A move_group
 restarted by hand comes up with an empty world while this node keeps running,
@@ -56,7 +55,7 @@ class WorkspaceBoundsPublisher(Node):
         self.declare_parameter("max_x", 0.9)
         self.declare_parameter("min_y", -0.9)
         self.declare_parameter("max_y", 0.9)
-        self.declare_parameter("top_z", -0.05)
+        self.declare_parameter("top_z", 0.002)
         self.declare_parameter("thickness_m", 0.1)
         self.declare_parameter("allowed_links", ["base_link", "shoulder_link"])
         self.declare_parameter("reassert_period_sec", 2.0)

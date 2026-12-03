@@ -10,7 +10,10 @@ What the cell gives a planner (docs/PLANNER_CONTRACT.md):
 
     worker.Worker(platform, repo)   the ROS side, every name from the platform config
       w.pose(id) / w.tcp_pose() / w.camera1()      sensing (camera1 poses, TF, wrist images)
-      w.plan_to_pose / plan_straight / plan_home    the planning service (plan only)
+      w.plan_to_pose / plan_straight / plan_home    the planning service (plan only), against
+                                                    the live world; allowed= names what a motion
+                                                    may touch
+      w.attach_part(p) / w.detach_part(p)           the held part moves with the gripper in that world
       w.execute(traj, label)                        the arm (FollowJointTrajectory)
       w.move_joints(goal) / w.jog(delta, frame)     direct motion, no planning, no collision checks
       w.open_gripper() / w.grasp(part, width, f)    the RG2 controller

@@ -44,9 +44,10 @@ joint_limits:
   elbow_joint:
     has_position_limits: true
     # ELBOW-UP ONLY. A negative elbow is what let MoveIt reach the parts by
-    # swinging upper_arm_link through the Vention frame -- the frame is not in
-    # the planning scene (only the flat workspace_floor slab, top z=-0.05), so
-    # nothing else forbids it. Isaac then had to resolve the interpenetration:
+    # swinging upper_arm_link through the Vention frame -- the frame was not in
+    # the planning scene then (only the flat workspace_floor slab), so nothing
+    # else forbade it. The frame is in the world now (planner.world_tracking
+    # static_objects) but the bound stays. Isaac then had to resolve the interpenetration:
     # RTF collapsed 0.95 -> 0.19 and the goal died GOAL_TOLERANCE_VIOLATED.
     # Seeding IK from an elbow-up state does NOT hold -- KDL is numerical and
     # jumped to elbow=-82 deg anyway. A bound does hold: MoveIt applies these

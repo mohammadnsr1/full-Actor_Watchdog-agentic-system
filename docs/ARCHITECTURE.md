@@ -1,6 +1,6 @@
 # Architecture
 
-Written 2026-11-23 (Milestone 7), updated 2026-11-25 (executor baseline, EB2).
+Written 2026-11-23 (Milestone 7), updated 2026-12-02 (the live planning world, cuRobo default).
 How the code and files connect, from the simulator and ROS 2 up to the two
 agents. Kept current as the project moves; the history is in
 `docs/PROGRESS.md`. Diagrams are plain text so they show everywhere (editor,
@@ -59,13 +59,14 @@ Everything between them and the robot is ROS 2, and every ROS name comes from
                              ▼                                                       ▼
  ┌─ CELL NODES (ROS 2, sim_moveit_bringup) ──────────────────────────────────────────────────────────────────────┐
  │ isaac_trajectory_bridge   FollowJointTrajectory server + rg2_controller (open, close, guarded_move)           │
- │ cell_planning_service     /cell/planning/*: MoveIt (move_group) or cuRobo (cell_planning_curobo), plus     │
- │                           reset_world; the whole bringup runs under runner/supervisor/bringup_supervisor.py │
+ │ cell_planning_service     /cell/planning/*: cuRobo (cell_planning_curobo, default) or MoveIt (move_group);    │
+ │                           reset_world, attach_object; keeps the planning world live (world_tracker.py)        │
+ │                           the whole bringup runs under runner/supervisor/bringup_supervisor.py                │
  │ scene_tf_sync_node        /sync_scene_objects: registry geometry into the planning scene                      │
  │ cell_orchestrator         start permission: the runner's request_go waits for signal_ready                    │
- │ cell_physical_events      lifted / released / contact / stationary, from the cell's own signals               │
+ │ cell_physical_events      lifted / released / contact / stationary / robot_contact, from the cell's signals   │
  │ ground_truth_pose_pub.    /camera1/poses (executor) and /camera2/poses (WatchDog), from Isaac TF              │
- │ pad_contacts_relay        /cell/pad_contacts, polled from the command server                                  │
+ │ pad_contacts_relay        /cell/pad_contacts and /cell/robot_contacts, polled from the command server         │
  │ all names come from config/platforms/<platform>.yaml                                                          │
  └───────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
                              ▲ ROS 2 bridge + TCP 9010
@@ -86,12 +87,13 @@ Arrows show who calls or starts whom (▲▼ both ways where data flows back). R
 2. **Cell nodes** turn that into the cell's services:
    - `isaac_trajectory_bridge`: the arm's FollowJointTrajectory action, and the
      RG2 controller (open/close/guarded move);
-   - `cell_planning_service`: planning only, it never moves the arm. MoveIt
-     today; cuRobo via `cell_planning_curobo` once installed;
+   - `cell_planning_service`: planning only, it never moves the arm. cuRobo
+     (`cell_planning_curobo`, the default) or MoveIt, chosen by `planner.backend`;
+     both keep the same live planning world (below);
    - `cell_orchestrator`: the start permission (the runner asks, the
      WatchDog's signal_ready grants it; reset per episode);
-   - `cell_physical_events`: lifted, released, contact and stationarity events
-     from the cell's own signals;
+   - `cell_physical_events`: lifted, released, contact, stationarity and
+     `robot_contact` events from the cell's own signals;
    - `ground_truth_pose_publisher`: on sim, camera1 and camera2 poses from
      Isaac TF;
    - `scene_tf_sync_node`: pushes registry geometry into the MoveIt scene.
@@ -120,6 +122,9 @@ gone for a minute (`records/supervisor/bringup.jsonl`).
 floor; a held part attached to the gripper (planners call `<ns>/attach_object`; `part_lifted` /
 `part_released` as a fallback). cuRobo adds unknown obstacles from camera2's depth
 (`depth_obstacles.py`). Plan requests name what they may touch (`allowed_collision_objects`).
+The floor (`workspace_floor`, sim launch default) sits 3 mm under the table top, and the static
+boxes are fitted to Isaac's Vention collision meshes; `tools/check_static_world.py` checks both,
+and what cuRobo actually holds, against the running stage.
 If the arm hits something anyway, Isaac's contact reports on the arm and gripper bodies become
 `robot_contact` physical events, which the WatchDog's `physical_event` monitor turns into a
 fire (and, with halt_on_fire, the usual halt). Isaac quirk handled by the command server:
@@ -284,7 +289,7 @@ See `docs/INDEPENDENCE.md` for each channel and where it is cut.
 | `task_data/` | this cell's task records in the labmate's shapes, generated (section 10) | the agent's `/data`, the planner's `CELL_TASK_DATA` |
 | `executor/platform_mcp/`, `executor/planner_lint.py`, `executor/prompts/baseline/` | the baseline's platform server, the shared planner lint, the baseline prompt layers and docs | `run_baseline.sh` |
 | `isaac/lab_tools/`, `docker/authoring/` | the lab verbs on the Kit bridge; the authoring container | the baseline agent |
-| `tools/` | `make_task_data.py`, `stage_task_data.py`, `platform_call.py`, `build_fmb1_stage.py`, `clean_stage_render.py`, `fetch_benchmark.sh`, `pick_check.py`, `split_registry.py`, `derive_plan_free_task.py`, `measure_placements.py`, `ingest/` (CAD split, its own venv) | by hand |
+| `tools/` | `make_task_data.py`, `stage_task_data.py`, `platform_call.py`, `build_fmb1_stage.py`, `clean_stage_render.py`, `check_static_world.py`, `fit_rg2_spheres.py`, `study_metrics.py`, `run_panel.py`, `study_summary.py`, `fetch_benchmark.sh`, `pick_check.py`, `split_registry.py`, `derive_plan_free_task.py`, `measure_placements.py`, `ingest/` (CAD split, its own venv) | by hand |
 | `benchmark/` (ignored) | the labmate's prompt-to-assembly pieces at a pinned commit (`UPSTREAM.json`) | stage build, checker data, later the agent's task data (EB4) |
 | `assets/usd/` | `assembly_room.usd` (the stage), `fmb1/` (generated part payloads + `binding.json`), robot and table assets | Isaac |
 | `assets/cad/fmb/` | FMB CAD (CC BY 4.0), split per part | reference, ingest |
@@ -344,7 +349,7 @@ One codebase, two platforms, one ROS 2 distro per graph. Platform selection is
 | Motion server | `isaac_trajectory_bridge` FollowJointTrajectory, Jazzy | UR driver trajectory controller on the accelerator |
 | Gripper | RG2 controller node | OnRobot RG6 through the URCap, URScript; no ROS 2 readings yet |
 | camera1 (wrist) / camera2 (table) poses | `ground_truth_pose_publisher` from Isaac TF | FoundationPose (not built yet); Orbbec Gemini 335Lg cameras |
-| Planning service | Jazzy, MoveIt default | accelerator SDK planner first, cuRobo second, MoveIt backup |
+| Planning service | Jazzy, cuRobo default, MoveIt fallback | accelerator SDK planner first, cuRobo second, MoveIt backup |
 | WatchDog MCP server | Jazzy native | Humble container on the workstation (`docker/humble/`) |
 | Physical events, recorder, episode runner | Jazzy native | accelerator (Mohammad, 2026-11-10); runner placement open |
 
@@ -376,7 +381,7 @@ One codebase, two platforms, one ROS 2 distro per graph. Platform selection is
   `... run --rm cell bash`; on the accelerator, build with
   `--packages-skip isaac_trajectory_bridge sim_moveit_bringup ur5e_moveit_config cell_backend_sim`.
 
-## 10. The executor baseline (EB2-EB8 built; EB3/EB4/EB6 live-checked 2026-11-30)
+## 10. The executor baseline (EB2-EB8 built; EB3/EB4/EB6 live-checked, EB7 sessions G and G2 run 2026-11-30)
 
 ```text
  HOST (cell)                                                     CONTAINER cell-authoring (Jazzy, own network)

@@ -14,6 +14,9 @@ a WatchDog that judges each episode without seeing the plan.
 | `docs/INDEPENDENCE.md` | what each agent can and cannot reach |
 | `docs/PROVENANCE.md` | where every file came from |
 
-Entry points: `runner/episode_runner/run.sh` (one episode),
-`runner/run_authoring.sh [sim|hardware] [plan_given|plan_free]` (an authoring
-session), `runner/run_watchdog.sh` (a manual WatchDog session).
+Entry points: `runner/supervisor/bringup_supervisor.py` (the sim bringup, kept
+alive), `runner/episode_runner/run.sh` (one episode),
+`runner/run_baseline.sh [baseline|consult]` (an executor-baseline session, the
+study's), `runner/run_authoring.sh [sim|hardware] [plan_given|plan_free]` (an
+M7 authoring session), `runner/run_watchdog.sh` (a manual WatchDog session),
+`tools/check_static_world.py` (planning world against the stage).

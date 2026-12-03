@@ -1013,20 +1013,17 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument(
                 "workspace_floor_top_z",
-                default_value="-0.05",
+                default_value="0.002",
                 description=(
-                    "Top face of the slab in the target frame. The bench top is "
-                    "world Z=0 (ur5e.srdf's world_joint parents base_link to "
-                    "world with no offset, so the robot's mount plane IS the "
-                    "surface), and the default sits BELOW it on purpose: base2 "
-                    "and every unpicked part rest ON the bench, so a slab flush "
-                    "at 0.0 is tangent to all of them and to base_link, and FCL "
-                    "reports the scene in collision before anything moves. "
-                    "Dropping the slab buys clearance for all of that at once "
-                    "without an ACM pair per registry object. The trade is real "
-                    "though: the planner will not object to a path that dips "
-                    "this far under the bench top, so treat the value as how "
-                    "much intrusion is acceptable, not as a free parameter."
+                    "Top face of the slab in the target frame. The sim cell's "
+                    "table top is world Z=0.005 (Isaac's Vention panel; the "
+                    "robot's base_link sits on its mount at Z=0.086). The default "
+                    "is 3 mm BELOW the table top on purpose: base1 and every "
+                    "unpicked part rest ON the table, so a flush slab is tangent "
+                    "to a held part at the moment it is grasped or released. "
+                    "Treat the gap as how far a path may dip under the real "
+                    "table, not as a free parameter (it was -0.05 until "
+                    "2026-12-02, from a cell whose table was world Z=0)."
                 ),
             ),
             DeclareLaunchArgument(
@@ -1045,10 +1042,9 @@ def generate_launch_description():
                 default_value="base_link,shoulder_link",
                 description=(
                     "Comma-separated robot links permitted to touch the floor "
-                    "slab. base_link sits AT world origin, i.e. exactly tangent "
-                    "to the surface at the default top_z, and FCL treats tangency "
-                    "as a coin flip -- without this the robot starts every plan "
-                    "in collision."
+                    "slab. A safety net for a cell whose base_link sits on the "
+                    "table surface (FCL treats tangency as a coin flip); on the "
+                    "sim cell base_link is 8 cm above the slab."
                 ),
             ),
             DeclareLaunchArgument("crop_min_x", default_value="-1.0", description="Workspace crop minimum X in meters."),

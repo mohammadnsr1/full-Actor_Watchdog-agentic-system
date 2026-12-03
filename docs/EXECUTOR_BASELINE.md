@@ -205,7 +205,7 @@ robot, RG2 and controllers, so none of their robot, environment or asset files):
 
 ### EB3. Lab verbs
 
-**Built offline 2026-11-25** (live check in `docs/NEXT_STEPS.md`): `isaac/cell_command_server/lab.py` (TCP `lab_*`), `isaac/lab_tools/` (bridge `lab.*`), `cell_backend_sim lab_events_relay`, `Worker.move_joints`/`jog`; `move_robot` and the controllers' `robot_health` are on the platform MCP (host side: Kit cannot use the system's ROS). Not built: `attach`/`detach` and `execute_mate` (nothing is welded in this task).
+**Built offline 2026-11-25**, live-checked 2026-11-30 (`docs/PROGRESS.md` timeline): `isaac/cell_command_server/lab.py` (TCP `lab_*`), `isaac/lab_tools/` (bridge `lab.*`), `cell_backend_sim lab_events_relay`, `Worker.move_joints`/`jog`; `move_robot` and the controllers' `robot_health` are on the platform MCP (host side: Kit cannot use the system's ROS). Not built: `attach`/`detach` and `execute_mate` (nothing is welded in this task).
 
 Registered as `lab.*` tools in the Kit bridge (reaching the agent as
 `lab__*`), backed by the cell command server and host-side services:
@@ -271,7 +271,7 @@ imports). Starting scaffold: a skeleton that returns
 
 ### EB7. WatchDog in the lab (`consult` only)
 
-**Built offline 2026-11-30** (live check in `docs/NEXT_STEPS.md`): the standing lab session
+**Built offline 2026-11-30**, sessions G and G2 run 2026-11-30 (`docs/PROGRESS.md` timeline): the standing lab session
 (`config/mcp/watchdog.lab.mcp.json`, `agents/config/watchdog_agent_lab.yaml`,
 `agents/prompts/watchdog_task_lab.txt`; `WATCHDOG_LAB_MODE=1`: only an
 `authoring_session_end` notice ends it, `signal_ready` and `halt_execution` refused), new

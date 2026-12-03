@@ -1,6 +1,6 @@
 # Progress
 
-How the project has evolved, in summary. Updated 2026-11-25. Details live
+How the project has evolved, in summary. Updated 2026-12-02. Details live
 elsewhere: how it fits together in `docs/ARCHITECTURE.md`, what to do next in
 `docs/NEXT_STEPS.md`, the executor-baseline plan and decisions in
 `docs/EXECUTOR_BASELINE.md`, where every file came from in `docs/PROVENANCE.md`.
@@ -26,15 +26,16 @@ labmate's prompt-to-assembly workspace so that only the consultations differ.
 |---|---|
 | M1-M6: WatchDog brought in, platforms, planning service, plan-blind WatchDog, command server, recording | done, checked live |
 | M7: planner contract, episode runner, authoring MCP | sim side done and live-tested; hardware side open |
-| M8: supervisor, operations doc, records index | not started |
+| Planning: cuRobo default, MoveIt fallback, the live planning world, robot_contact events | done on sim, live-tested 2026-12-02; hardware open |
+| M8: supervisor, operations doc, records index | bringup supervisor done (2026-11-30, live 12-02); the rest not started |
 | EB1: labmate's assemblies, tasks and prompts in `benchmark/` | done |
 | EB2: fmb1 on the stage, task bundle, checker | done (task records 2026-11-25) |
 | EB3 lab verbs, EB4 container, EB5 prompts (baseline layers), EB6 platform MCP | built 2026-11-25, live-checked 2026-11-30 (a real agent session not run yet) |
-| EB7 WatchDog in the lab, EB8 protocol | built offline 2026-11-30; EB7 live check pending |
+| EB7 WatchDog in the lab, EB8 protocol | built 2026-11-30; consult sessions G and G2 ran (no evaluation reached yet) |
 
-Plan-given template on the fmb1 stage: **4/4 parts placed** (`fmb1-given-s1`,
-seed 0; seed 2 also 4/4 — the nominal layout has no jitter yet, so seeds do
-not vary the start).
+Plan-given template on the fmb1 stage (jitter +-10 mm / +-10 deg per loose part): **4/4 on
+seeds 0, 1, 2 on cuRobo with the live planning world** (`final3-curobo-s*`, 2026-12-02).
+Next: one full consult session, then the hardware backend (`docs/NEXT_STEPS.md`).
 
 ## Timeline
 
@@ -50,14 +51,15 @@ not vary the start).
 | 2026-11-24 | Decision: the executor is the research baseline and mirrors the labmate's setup (EB1-EB8). EB1: `benchmark/` pinned at prompt-to-assembly `f36678cb`. Found this cell's `fmb_assembly_2` *is* the labmate's fmb1. fmb1's parts put on the stage, Board 2 removed. Old stage `m7-given-s0`: 3/4; first fmb1 episode `fmb1-given-s0`: 0/4, diagnosed from the bag. Fixes: kinematic base, depenetration cap, speculative CCD, hover-then-descend, in-hand correction. |
 | 2026-11-25 (morning) | Stage rebuilt and stripped of 176 saved render products; placement frames re-derived from fmb1's seats; RG2 model confirmed correct (an analysis error of mine had blamed it); `fmb1-given-s1` 4/4. Checker and WatchDog acceptance accept the swapped U pair and each part's proven symmetries. |
 | 2026-11-25 (later) | Docs reorganised (this file). EB2 task records in the labmate's shapes (`task_data/`, generated). EB3: twelve lab verbs on the command server and the Kit bridge (`lab__*`), host `move_robot`/`robot_health`, `/cell/lab_events`, `Worker.move_joints`/`jog`. EB4: Jazzy authoring container and `runner/run_baseline.sh`. EB5: baseline prompt layers and six docs. EB6: platform MCP (delivery check, budget 18, evidence, submission). All offline-tested; live check next. |
-| 2026-11-30 | Live check of EB3/EB4/EB6 passed (lab verbs over TCP and the bridge, lab events, episode lockout, platform tools, one budgeted evaluation, the container on the cell's ROS graph); six fixes on the way (`docs/NEXT_STEPS.md`). Container passes after three launcher fixes (ROS sourcing, logs on tmpfs, Fast DDS over UDP). |
-| 2026-12-02 (later) | cuRobo the default. The live planning world: allowed_collision_objects, attach/detach on both backends, world tracker (parts, base1, static cell structure), cuRobo depth layer rewritten (stamped TF, self/known filtering, hit/miss voxels, cuboids), robot_contact events and the WatchDog physical_event monitor. Found: the reset never held the arm at home (Isaac's joint-command subscriber replays the last command), Kit reloads used stale .pyc, a visual-only arm prop on the stage. |
-| 2026-12-02 | cuRobo plan-given 4/4 on seeds 0, 1, 2 (MoveIt 3/4 on seed 2); MoveIt seed 0 4/4; `reset_world` cleared junk objects on both backends; the bringup supervisor's three restart paths worked live (stage reload, dead planner, launch exit). Fixed: discovery waits (arm/gripper 15 s, runner health), cuRobo world empty after a restart, a viz abort (int colors). cuRobo RViz (`curobo.rviz`, `viz.py`) chosen by `planner.backend`. Proposed the dynamic-obstacle design (current world, trajectory guard, UR safety). |
-| 2026-11-30 (late night) | Plan-free leak check passes (seat frames on their own TF node, runner waits for them to clear). cuRobo plans live beside MoveIt after fixes (re-exec, collision cache, defaults, TF); backend switched to cuRobo. 24/7: `reset_world` on the planning service and a `planner_reset` stage in the runner; `runner/supervisor/bringup_supervisor.py` restarts the bringup after sim-time jumps. |
-| 2026-11-30 (night) | G2 ran (logs live, lab WatchDog agent armed and re-armed non-halting monitors, lag reported); launcher cleanup fixed for the wall-time path. Bands set to 2 mm / 5 deg; seat frames on camera1 for plan-given runs only (`placement_frames`: the seat frames' own TF node, switched at runtime); table physics material; swapped-U feature events; `plan_home` retries; plan-free sessions isolated; RG2 collision spheres fitted for cuRobo. Records and workspaces cleared. Live: base1 floated 1.71 mm above the table (stage fixed); MoveIt plan-given 4/4, 4/4, 3/4 on seeds 0-2 with jitter; cuRobo environment built and planning offline. |
-| 2026-11-30 (evening) | First consult session (G) ran: both agents connected, the executor agent explored and used the lab verbs; stopped by hand. Fixes from it: Ctrl-C now stops a session cleanly; the executor agent's records laid out like the WatchDog's (`mcp_calls_executor.jsonl` live, `events_executor.jsonl`); the lab WatchDog agent arms monitors (never halting) and is told its lag on every wake. |
-| 2026-11-30 (later) | EB7: standing lab WatchDog (consult only), consultation requests and answers with `request_id`, notes on every tool result, host-side `kit` gateway with a logged policy around `run_python` and files, consult prompt layer. EB8: metrics, panel and summary tools. |
 | 2026-11-25 (evening) | `docs/diagrams/` redrawn as six figures (overview, architecture, episode, executor baseline, assembly pipeline, roadmap) from `make_diagrams.py`; the single poster was removed. |
+| 2026-11-30 | Live check of EB3/EB4/EB6 passed (lab verbs over TCP and the bridge, lab events, episode lockout, platform tools, one budgeted evaluation, the container on the cell's ROS graph); six fixes on the way (`verify_assembly` under Kit's Python 3.11, 3 saved render products cleaned from the stage, platform episode ids named after the session, `robot_health` waits for the first joint state, the worker starts TF at creation and `tcp_pose` waits for the frames, the platform server exits without the C++ abort). Container passes after three launcher fixes (ROS sourcing, logs on tmpfs, Fast DDS over UDP). |
+| 2026-11-30 (later) | EB7: standing lab WatchDog (consult only), consultation requests and answers with `request_id`, notes on every tool result, host-side `kit` gateway with a logged policy around `run_python` and files, consult prompt layer. EB8: metrics, panel and summary tools. |
+| 2026-11-30 (evening) | First consult session (G) ran: both agents connected, the executor agent explored and used the lab verbs; stopped by hand. Fixes from it: Ctrl-C now stops a session cleanly; the executor agent's records laid out like the WatchDog's (`mcp_calls_executor.jsonl` live, `events_executor.jsonl`); the lab WatchDog agent arms monitors (never halting) and is told its lag on every wake. |
+| 2026-11-30 (night) | G2 ran (logs live, lab WatchDog agent armed and re-armed non-halting monitors, lag reported); launcher cleanup fixed for the wall-time path. Bands set to 2 mm / 5 deg; seat frames on camera1 for plan-given runs only (`placement_frames`: the seat frames' own TF node, switched at runtime); table physics material; swapped-U feature events; `plan_home` retries; plan-free sessions isolated; RG2 collision spheres fitted for cuRobo. Records and workspaces cleared. Live: base1 floated 1.71 mm above the table (stage fixed); MoveIt plan-given 4/4, 4/4, 3/4 on seeds 0-2 with jitter; cuRobo environment built and planning offline. |
+| 2026-11-30 (late night) | Plan-free leak check passes (seat frames on their own TF node, runner waits for them to clear). cuRobo plans live beside MoveIt after fixes (re-exec, collision cache, defaults, TF); backend switched to cuRobo. 24/7: `reset_world` on the planning service and a `planner_reset` stage in the runner; `runner/supervisor/bringup_supervisor.py` restarts the bringup after sim-time jumps. |
+| 2026-12-02 | cuRobo plan-given 4/4 on seeds 0, 1, 2 (MoveIt 3/4 on seed 2); MoveIt seed 0 4/4; `reset_world` cleared junk objects on both backends; the bringup supervisor's three restart paths worked live (stage reload, dead planner, launch exit). Fixed: discovery waits (arm/gripper 15 s, runner health), cuRobo world empty after a restart, a viz abort (int colors). cuRobo RViz (`curobo.rviz`, `viz.py`) chosen by `planner.backend`. Proposed the dynamic-obstacle design (current world, trajectory guard, UR safety). |
+| 2026-12-02 (later) | cuRobo the default. The live planning world: allowed_collision_objects, attach/detach on both backends, world tracker (parts, base1, static cell structure), cuRobo depth layer rewritten (stamped TF, self/known filtering, hit/miss voxels, cuboids), robot_contact events and the WatchDog physical_event monitor. Found: the reset never held the arm at home (Isaac's joint-command subscriber replays the last command), Kit reloads used stale .pyc, Isaac drew the robot's instanced link visuals at the world origin (a ghost arm in the viewport, camera2 and the depth layer; the command server un-instances them with the timeline stopped), the relay did not re-enable contacts after a server restart, cuRobo modelled the RG2 half closed (now locked open), depth GPU work broke a CUDA-graph capture (now behind the planning lock). Final live test after a full restart: plan-given 4/4 on seeds 0, 1, 2 on cuRobo with the live world (`final3-curobo-s*`). |
+| 2026-12-02 (evening) | The planning world checked against the stage (`tools/check_static_world.py`): the static boxes refitted to Isaac's Vention collision meshes (`cable_chain` ran 0.5 m past any geometry, `linear_rail` overhung 12/32 mm) and the floor raised from 55 mm to 3 mm under the table top (its default came from an older cell). Plan-given 4/4 on seeds 0, 1, 2 again with the raised floor (`floor-curobo-s*`, 0.29-1.87 mm). The executor agent's robot doc describes the live world. Docs pruned to the current state. |
 
 ## Episodes so far
 
@@ -128,11 +130,11 @@ WatchDog and harness.
 | M1 | build plan | done 2026-11-03 |
 | M2 | bring WatchDog_V1 in | done 2026-11-03, checked live |
 | M3 | platform backends, names in config, Humble container | done 2026-11-10; hardware container not yet run |
-| M4 | planning service (MoveIt plan-only, cuRobo package) | done; cuRobo not installed |
+| M4 | planning service (MoveIt plan-only, cuRobo package) | done; cuRobo installed 2026-11-30, default since 2026-12-02 |
 | M5 | physical events, plan-blind WatchDog | done 2026-11-11 |
 | M6 | command server, headless Isaac, cameras, recording | done, live checks 2026-11-17 |
 | M7 | planner contract, authoring tools, episode runner | sim done 2026-11-24; hardware open |
-| M8 | supervisor, operations doc, records index; budgets and health thresholds | not started |
+| M8 | supervisor, operations doc, records index; budgets and health thresholds | bringup supervisor done; the rest not started |
 
 The executor-baseline phases EB1-EB8 run alongside; `docs/EXECUTOR_BASELINE.md`
 section 4.

@@ -35,11 +35,25 @@ collisions on this path.
 
 Services under `controllers.planning.service_namespace` (`cell_planner_msgs/srv`):
 `plan_to_pose` (collision-free, to a `tip_link` pose), `plan_to_joints`,
-`plan_cartesian` (straight-line waypoints; `avoid_collisions` selectable), and
-`check_trajectory`; `add_collision_object` / `remove_collision_object` edit the planning
-scene. The planning scene holds the cell and the parts as the registry describes them.
-Each returns a `trajectory_msgs/JointTrajectory` to send to the arm, or `ok: false` with
-a failure code and reason. Sampling planners occasionally fail on reachable goals: retry.
+`plan_cartesian` (straight-line waypoints; `avoid_collisions` selectable),
+`check_trajectory`, `attach_object`, and `add_collision_object` /
+`remove_collision_object`. Each plan returns a `trajectory_msgs/JointTrajectory` to send
+to the arm, or `ok: false` with a failure code and reason. A planner can fail on a
+reachable goal now and then: retry.
+
+**The planning world keeps itself current.** It holds the table, the cell's fixed
+structure (the robot's mount and linear rail), the fixture and every part at its pose right
+now (re-synced within 0.2 s of a move), and unknown objects the cell's depth camera sees,
+as boxes `depth_<n>`. A motion that must touch something names it in the request's
+`allowed_collision_objects` (the part being grasped on the way down to it; the part in
+hand and the fixture or seated parts it goes into on an insert): those are ignored for
+that request only, everything else blocks it. After closing on a part, `attach_object`
+(`attach: true`) makes it move with the gripper: it then stops being an obstacle and is
+kept clear of everything else; detach after opening. If you do neither, the cell attaches
+on `part_lifted` and detaches on `part_released` itself. `plan_cartesian` with
+`avoid_collisions: false` checks nothing. The world is reset before every episode; objects
+you add stay until then. The scaffold's `Worker.plan_to_pose / plan_straight / plan_home`
+take `allowed=`, and `Worker.attach_part / detach_part` call `attach_object`.
 
 ## 4. Observation
 

@@ -45,14 +45,18 @@ planner:
     auto_attach: true
     objects: []
     # Fixed cell structure that rises above the table and is in no registry, as boxes in
-    # `frame` from the table top (z 0.005) up; read from the stage (Vention assembly bounds,
-    # 2026-12-02). Kept in the planning world like the floor (re-added after every reset), so
-    # the arm avoids them and the depth layer does not report them. The mount box stops 3 mm
-    # under the robot's base (z 0.086) so the base never reads as touching it.
+    # `frame` from the table top (z 0.005) up. Fitted to Isaac's Vention collision meshes
+    # (triangle meshes, approximation none) and checked with tools/check_static_world.py
+    # (2026-12-02): every mesh voxel above the table is inside a box, and each box's faces
+    # touch the mesh, except that boxes reach down to the table top under overhangs the arm
+    # cannot get into. Not covered: the mount's top plate rim and bolt heads, z 0.083-0.090
+    # under the robot's base (unreachable); the box stops there so the base never touches it.
+    # Kept in the planning world like the floor (re-added after every reset), so the arm
+    # avoids them and the depth layer does not report them.
     static_objects:
       - {id: robot_mount, frame: world, min: [0.093, -0.778, 0.005], max: [0.361, -0.510, 0.083]}
-      - {id: linear_rail, frame: world, min: [-0.662, -0.689, 0.005], max: [1.115, -0.599, 0.040]}
-      - {id: cable_chain, frame: world, min: [0.371, -0.779, 0.005], max: [0.959, -0.734, 0.077]}
+      - {id: linear_rail, frame: world, min: [-0.650, -0.689, 0.005], max: [1.083, -0.599, 0.040]}
+      - {id: cable_chain, frame: world, min: [0.371, -0.779, 0.005], max: [0.436, -0.734, 0.070]}
       - {id: rail_end, frame: world, min: [-0.658, -0.853, 0.005], max: [-0.572, -0.655, 0.039]}
       - {id: rail_plate, frame: world, min: [0.273, -0.778, 0.005], max: [0.451, -0.735, 0.042]}
   # The gripper links a held part may touch (MoveIt touch_links; cuRobo ignores the held part
