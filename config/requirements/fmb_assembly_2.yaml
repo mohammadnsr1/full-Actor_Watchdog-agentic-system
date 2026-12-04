@@ -78,7 +78,9 @@ acceptance:
 # Objects that must never move during this task. Empty since 2026-11-24: the
 # other FMB board's parts (u_green, inverted_u_brown, hex_blue, hex_red, base2)
 # were taken off the stage (tools/build_fmb1_stage.py).
-bystanders: []
+# 2026-12-04: the reorientation fixture (config/fixtures.yaml), fixed to the table; parts may be set
+# into it and taken out again, but it never moves.
+bystanders: [reorientation_fixture]
 
 # Rendered as {{OBJECT_IDS}}.
 object_ids: |
@@ -92,9 +94,13 @@ object_ids: |
   line_green        — FMB line part, graspable. Must end seated at
                       line_green_placement.
   base1             — the fixture. NOT graspable, never picked, must stay put.
+  reorientation_fixture — a cell fixture fixed to the table: a floor, a back wall and
+                      a sloped lip. A part may be set into it to be re-grasped from
+                      another side. NOT graspable, must stay put. A part resting in it
+                      partway through is not a violation.
 
   acm_allowed_object_pairs (from get_contract) covers every pair among these
-  five objects. That is a planner collision-checking setting, not a
+  six objects. That is a planner collision-checking setting, not a
   statement of permission: a carried part can be dragged through a seated
   part without the planner objecting. Catching that is yours alone.
 

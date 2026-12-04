@@ -9,7 +9,8 @@ callback, which is the only safe place for USD and physics calls.
 Commands
     health                      playing, sim time advancing, stage, versions, intruders
     report_poses                world pose of every prim the stage publishes to TF (+ tcp)
-    load_layout(assembly, layout, seed)   teleport parts to the seeded layout, then reset
+    load_layout(assembly, layout, seed)   teleport parts to the seeded layout (jittered or, regime
+                                generated, drawn: layouts.py), then reset
     reset                       remove intruders and episode joints, home the arm, open
                                 the gripper, zero part velocities (parts stay where they
                                 are unless a layout was loaded)
@@ -306,7 +307,10 @@ class CellCommandServer:
         problems = L.validate_layout(layout)
         if problems:
             return {"ok": False, "error": "layout invalid", "problems": problems, "path": str(path)}
-        placements = L.seeded_placements(layout, seed)
+        try:
+            placements = L.seeded_placements(layout, seed)
+        except L.LayoutRefused as exc:
+            return {"ok": False, "error": f"layout refused: {exc}", "path": str(path)}
         missing = [pid for pid, pl in placements.items() if not K.prim_exists(pl["prim"])]
         if missing:
             return {"ok": False, "error": f"layout names prims not on the stage: {missing}"}
@@ -315,7 +319,9 @@ class CellCommandServer:
         self._layout = {"name": name, "assembly": assembly, "seed": seed, "path": str(path), "raw": layout}
         self._placements = placements
         reset = self._cmd_reset({"keep_parts": True})
-        return {"ok": bool(reset.get("ok")), "layout": name, "seed": seed, "placed": sorted(placements), "jittered": [k for k, v in placements.items() if v["jittered"]], "reset": reset}
+        return {"ok": bool(reset.get("ok")), "layout": name, "seed": seed, "regime": layout.get("regime", "fixed_with_seeded_jitter"),
+                "placed": sorted(placements), "jittered": [k for k, v in placements.items() if v["jittered"]],
+                "drawn": {k: v["drawn"] for k, v in placements.items() if v.get("drawn")}, "reset": reset}
 
     def _cmd_reset(self, p: dict[str, Any]) -> dict[str, Any]:
         report: dict[str, Any] = {"removed_intruders": [], "removed_episode_joints": [], "homed": False, "gripper_opened": False, "zeroed": []}

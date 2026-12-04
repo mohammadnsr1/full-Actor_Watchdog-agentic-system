@@ -72,8 +72,21 @@ Against the paper (Inbaraj and Starly, "Prompt to Assembly"), Mohammad, 2026-12-
     checks; here the planning service plans against the live world, and direct motion
     (`move_joints`, `jog`, `move_robot`) stays for custom motions.
 15. **Parts may start in any orientation**, as in the paper's `fmb1_assemble_ur5e_rg2_flat_gen`
-    (generated layouts, yaw and flip free, three parts lying flat): reorientation, and the
-    FMB fixtures for it, come to this cell. Not built yet.
+    (generated layouts, yaw and flip free, three parts lying flat), with the FMB fixtures for
+    reorienting. Built offline 2026-12-04:
+    - the task `fmb_assembly_2_flat_gen` (`task_data/`), the executor baseline's default; its
+      layout `config/layouts/fmb_assembly_2/flat_gen.yaml` (`tools/make_flat_gen_layout.py`)
+      ports the labmate's draw: stance, a coin for the proved in-plane half-turn, free yaw, rest
+      on the collider boxes, a place in the staging region (0.32 x 0.32 m left of base1, 0.29-0.70
+      m from the robot base) 25 mm from the others; every seed a draw. `lab__reset_scene`,
+      `evaluate_planner`, the panel and the session's opening arrangement use it;
+    - the FMB board fixture (the labmate's reorientation_fixture bundle) static on the table at
+      (0.68, -0.42), yaw 180 deg (`config/fixtures.yaml`, `build_fmb1_stage.py --fixtures`): on
+      TF and the pose channels, in the registry with its collider as mesh (the planning world, the
+      ACM clique, the WatchDog's part lists), a bystander in the requirements, and in the
+      environment declaration with its geometry and the labmate's statement of its function;
+    - `fmb_assembly_2` (plan-given, the WatchDog paper's) keeps its nominal jittered layout; the
+      fixture is on its stage too, 67 mm from `line_green`'s start.
 16. **Tolerance** stays 2 mm / 5 deg for now (the paper: 1 mm per mate-frame axis, 1 deg).
 17. **No per-mate verification call**: the paper's planner calls `execute_mate` after each mate
     and gets the measured error; here the WatchDog watches the physical evidence. In the
@@ -82,10 +95,19 @@ Against the paper (Inbaraj and Starly, "Prompt to Assembly"), Mohammad, 2026-12-
     episodes (the WatchDog paper's condition). Baseline and plan-free runs switch them off; the
     planner composes the fixture's pose with the graph's seated poses.
 
+19. **The referee as the paper's** (Mohammad, 2026-12-04; built offline): besides the seats, a
+    PASS needs the parts at rest on the sim clock before they are judged (the labmate's
+    `referee.at_rest`: 2 mm/s, 0.02 rad/s, 1 s, 5 samples; up to 10 s), no part held (no finger pad
+    on a part), and no self-collision during the episode (the planner's joint states every 0.01 rad
+    through move_group's `/check_state_validity`, robot-link pairs only, the RG2's own pairs
+    excepted). Isaac cannot report self-collision: it is off on the arm's articulation.
+    `runner/episode_runner/referee.py`, `config/cell.yaml referee`; the results reach the executor
+    agent in each evaluation's `verdict.json` / `verdict.txt`.
+
 Other differences, not decided: the starting scaffold carries a ROS client (`worker.py`) where
-the paper's is empty; the referee judges after a fixed wall-clock settle and checks neither
-rest, release nor self-collision; episodes reset the same Isaac instead of a fresh twin; the
-container reaches the internet (the paper's reaches the model API and a pip mirror only).
+the paper's is empty (kept for now: it is the client of the planning service of decision 14);
+episodes reset the same Isaac instead of a fresh twin; the container reaches the internet (the
+paper's reaches the model API and a pip mirror only).
 
 ## 3. Conditions
 

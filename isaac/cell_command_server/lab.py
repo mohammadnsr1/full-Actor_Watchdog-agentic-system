@@ -292,11 +292,11 @@ class Lab:
     def reset_scene(self, p: dict[str, Any]) -> dict[str, Any]:
         if self.busy():
             return dict(BUSY)
-        layout = self.s._cmd_load_layout({"assembly": p.get("assembly", "fmb_assembly_2"),
-                                          "layout": p.get("layout", "nominal"), "seed": int(p.get("seed", 0) or 0)})
+        layout = self.s._cmd_load_layout({"assembly": p.get("assembly") or "fmb_assembly_2",
+                                          "layout": p.get("layout") or "nominal", "seed": int(p.get("seed", 0) or 0)})
         verify = self.s._cmd_verify_reset({}) if layout.get("ok") else {"ok": False}
         self.history.clear()
-        self.event("reset", layout.get("placed", []), {"seed": p.get("seed", 0), "layout": p.get("layout", "nominal")})
+        self.event("reset", layout.get("placed", []), {"seed": p.get("seed", 0), "layout": p.get("layout") or "nominal"})
         return {"ok": bool(layout.get("ok") and verify.get("ok")), "load_layout": layout, "verify": verify}
 
     def rest(self, p: dict[str, Any]) -> dict[str, Any]:

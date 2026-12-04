@@ -1,0 +1,22 @@
+{
+  "schema": "layout/1",
+  "name": "nominal",
+  "frame": "world",
+  "poses": {
+    "occurrence:00": {
+      "object": "base1",
+      "prim": "/World/base1",
+      "position_m": [
+        0.40277692675590515,
+        -0.19857022166252136,
+        0.022378159686923027
+      ],
+      "orientation_xyzw": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    }
+  }
+}

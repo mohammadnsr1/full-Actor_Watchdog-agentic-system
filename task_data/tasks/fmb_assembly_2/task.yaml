@@ -51,7 +51,7 @@ layouts:
     (isaac/cell_command_server/layouts.py)
 physics: {physics_hz: null, note: see the environment declaration}
 streams:
-  object_frames: [base1, u_brown, u_orange, line_green, inverted_u_yellow]
+  object_frames: [base1, u_brown, u_orange, line_green, inverted_u_yellow, reorientation_fixture]
 prompt:
   platform: {name: platform}
   domain: {name: assembly}

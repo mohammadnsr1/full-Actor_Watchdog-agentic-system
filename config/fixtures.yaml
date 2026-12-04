@@ -1,0 +1,29 @@
+# Cell fixtures: fixed to the table, on the stage for every task, in the planning world as registry
+# objects (ros2_ws/src/robot_backend/config/model_registry.yaml), never moved by contact.
+# One place for their pose: tools/build_fmb1_stage.py --fixtures authors the stage from it,
+# tools/make_task_data.py declares them to the executor agent from it.
+#
+# reorientation_fixture (Mohammad, 2026-12-04: bring the FMB fixtures so parts that start in any
+# orientation can be turned): the FMB board fixture (Luo et al., `board fixture.step`, CC BY 4.0) as
+# the labmate's prompt-to-assembly bundle (assets/reorientation_fixture at 17ee01eb), geometry
+# unchanged. About 98 x 120 mm: a 7 mm floor, a 57 mm back wall on one long side, a sloped lip on
+# the other. Its prim frame is the bundle's: the bottom at z 0, the back wall at -x, the lip at +x.
+# Placed in the reorient area right of base1, yaw 180 deg so the open lip faces the robot's side;
+# 0.53-0.58 m from the robot base, 67 mm from line_green's plan-given start, 148 mm from base1.
+table_top_z: 0.004879          # the Vention panel's top (tools/check_static_world.py)
+
+fixtures:
+  reorientation_fixture:
+    prim: /World/reorientation_fixture
+    asset: assets/usd/fixtures/reorientation_fixture/reorientation_fixture.usda
+    part_graph: assets/usd/fixtures/reorientation_fixture/part-graph.json
+    mesh_obj: ros2_ws/src/robot_backend/config/assets/reorientation_fixture.obj   # registry collision mesh
+    source: "FMB board fixture.step via ~/prompt-to-assembly assets/reorientation_fixture (17ee01eb), CC BY 4.0"
+    position: [0.68, -0.42, 0.004879]
+    yaw_deg: 180.0
+    # Shown to the executor agent as the fixture's function (the labmate's description.md, verbatim).
+    what_it_is: >-
+      A rigid board with recesses, fixed to the bench in the fixture area. A part placed into a recess
+      is held at rest in an orientation it could not keep on the flat table, so it can be released and
+      re-grasped from a different side.
+    display_color: [0.55, 0.55, 0.58]

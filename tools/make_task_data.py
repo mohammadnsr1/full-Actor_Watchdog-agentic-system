@@ -13,6 +13,10 @@ config, so every name keeps one home:
     config/platforms/sim.yaml                 topics, frames, joints, actions, services, home pose
     config/cameras/sim.yaml                   camera1 (wrist) topics and optical frame
     config/layouts/fmb_assembly_2/nominal.yaml starting poses, jitter ranges, base1 static
+    config/layouts/fmb_assembly_2/flat_gen.yaml the generated layout of fmb_assembly_2_flat_gen
+                                              (tools/make_flat_gen_layout.py): regions, stances, flips
+    config/fixtures.yaml                      the cell's fixtures (the FMB reorientation fixture): pose,
+                                              function, geometry files (staged next to the declaration)
     config/requirements/fmb_assembly_2.yaml   acceptance parts, fixtures, interchangeable groups
     config/parts/watchdog_parts.yaml          the checker's per-part bands (the agent is told the band,
                                               as the labmate's task.yaml states its tolerances)
@@ -41,6 +45,11 @@ import yaml
 REPO = Path(__file__).resolve().parents[1]
 OUT = REPO / "task_data"
 TASK_ID = "fmb_assembly_2"
+# 2026-12-04 (Mohammad): parts may start in any orientation, as the labmate's
+# fmb1_assemble_ur5e_rg2_flat_gen; the executor baseline's task. fmb_assembly_2 stays the
+# plan-given (WatchDog paper) task with its jittered nominal layout.
+FLAT_TASK_ID = "fmb_assembly_2_flat_gen"
+OPENING_SEED = 0          # the arrangement an authoring session starts in (runner/run_baseline.sh)
 ASSEMBLY = "fmb1"
 ENVIRONMENT = "ur5e_rg2_vention_cell"
 ROBOT = "ur5e_rg2_cell"
@@ -112,6 +121,35 @@ def composite(plat: dict) -> dict:
     }
 
 
+FIXTURE_FILES = ("part-graph.json", "description.md", "NOTICE.md")
+
+
+def fixture_dir(fid: str) -> str:
+    return f"environments/{ENVIRONMENT}/fixtures/{fid}"
+
+
+def fixture_entry(fid: str, f: dict) -> dict:
+    import math
+
+    h = math.radians(float(f.get("yaw_deg", 0.0))) / 2.0
+    d = fixture_dir(fid)
+    return {
+        "name": fid, "kind": "fixture", "what_it_is": " ".join(str(f["what_it_is"]).split()),
+        "how_it_can_be_used": "Set a part into it, release it, and grasp it again from another side. Nothing in the task "
+                              "says which part uses it, in what orientation, or at which step.",
+        "pose": {"frame": "world", "prim": f["prim"], "pose_id": fid, "position_m": [float(v) for v in f["position"]],
+                 "orientation_xyzw": [0.0, 0.0, round(math.sin(h), 12), round(math.cos(h), 12)],
+                 "note": "the prim frame: its bottom face on the table top, the 57 mm back wall on its -x side, the sloped "
+                         "lip on +x; also on the pose channel under its id"},
+        "dynamics": "static: fixed to the table, never moved by contact",
+        "physics_material": {"static_friction": 0.8, "dynamic_friction": 0.6, "restitution": 0.0},
+        "geometry": {"collision_mesh": f"{d}/{fid}.obj", "part_graph": f"{d}/part-graph.json",
+                     "frame_note": "both in the prim frame, metres (the part graph's STEP frame is the prim frame)"},
+        "source": f["source"],
+        "planning_world": "in the planning world as the collision object of the same id (its mesh)",
+    }
+
+
 def declaration(plat: dict, cams: dict, composite_text: str) -> dict:
     p = plat["poses"]
     c1 = cams["camera1"]
@@ -124,11 +162,10 @@ def declaration(plat: dict, cams: dict, composite_text: str) -> dict:
                     "composite": {"path": f"robots/{ROBOT}/composite.yaml", "sha256": _sha(composite_text)}}],
         "contents": [
             {"name": "work_table", "what_it_is": "a rigid table (Vention frame) fixed in the cell; parts rest on its top",
-             "top_surface_z_m": 0.00488, "physics_material": None,
-             "note": "no physics material is bound; part-on-table friction comes from the parts' printed_plastic (0.8/0.6)"},
+             "top_surface_z_m": 0.00488, "physics_material": {"static_friction": 0.8, "dynamic_friction": 0.6, "restitution": 0.0}},
             {"name": "base1", "what_it_is": "the assembly's base (fmb1 occurrence:00), a fixture: kinematic, never moved by contact",
              "occurrence": "occurrence:00"},
-        ],
+        ] + [fixture_entry(fid, f) for fid, f in (_load("config/fixtures.yaml").get("fixtures") or {}).items()],
         "frames": {"world": plat["frames"]["world"], "sim_world": plat["frames"]["sim_world"],
                    "note": "a static identity transform joins sim_world to world"},
         "streams": {
@@ -150,7 +187,51 @@ def declaration(plat: dict, cams: dict, composite_text: str) -> dict:
     }
 
 
-def task(layout: dict, req: dict, wd_parts: dict, binding: dict) -> tuple[dict, dict]:
+def generated_layouts(gen: dict, nominal: dict, fixed_layout: dict, occ: dict, fixture: str, free: list[str]) -> dict:
+    """The task's `layouts` for the generated regime, in the labmate's terms (their flat_gen task)."""
+    import math
+
+    cfg = _load("config/fixtures.yaml")
+    held = []
+    for fid, f in (cfg.get("fixtures") or {}).items():
+        h = math.radians(float(f.get("yaw_deg", 0.0))) / 2.0
+        held.append({"fixture": fid, "position_m": [float(v) for v in f["position"]],
+                     "orientation_xyzw": [0.0, 0.0, round(math.sin(h), 12), round(math.cos(h), 12)]})
+    domains = {}
+    for n in free:
+        e = gen["free"][n]
+        d = {"region": e["region"]}
+        if e["stance_wxyz"] != [1.0, 0.0, 0.0, 0.0]:
+            d["stance"] = {"quat_wxyz": e["stance_wxyz"]}
+        d.update({"yaw": e["yaw"], "flip": e["flip"], "rest": "settled"})
+        domains[occ[n]] = d
+    top = float(gen["support_z_m"])
+    return {
+        "regime": "generated",
+        "rest_claim": "seated",
+        "regions": {k: {"anchor": {"environment_node": "work_table", "feature": "top_surface", "z_m": top},
+                        "geometry": {"kind": "rectangle_2d", "frame": "world", **v},
+                        "use": {"staging": "the free parts start here, each wholly inside",
+                                "assembly": "base1 and the assembled parts",
+                                "reorient": "free table space around the reorientation fixture"}.get(k, "")}
+                    for k, v in gen["regions"].items()},
+        "free": [occ[n] for n in free],
+        "static": [{"occurrence": occ[fixture], "pose_from_fixed_layout": f"{fixed_layout['name']}/{occ[fixture]}"}],
+        "fixtures_held": held,
+        "domains": domains,
+        "constraints": {"no_overlap": gen["constraints"]["no_overlap"], "clearance_m": gen["constraints"]["clearance_m"]},
+        "fixed": [{"name": fixed_layout["name"], "path": f"layouts/{fixed_layout['name']}.json", "frame": fixed_layout["frame"],
+                   "use": "the static occurrence's pose only"}],
+        "opening_seed": OPENING_SEED,
+        "cell_layout": gen["name"],
+        "seed_note": "every seed is a draw: per free part a flip (by a coin, the part's proved in-plane half-turn), a yaw "
+                     "(uniform) and a place in its region where its footprint fits, clearance_m from the others; each "
+                     "rests on the table (isaac/cell_command_server/layouts.py, as the labmate's layout engine)",
+    }
+
+
+def task(layout: dict, req: dict, wd_parts: dict, binding: dict, task_id: str = TASK_ID,
+         generated: dict | None = None) -> tuple[dict, dict]:
     acc = req["acceptance"]
     by_prim = {name: p for name, p in binding["parts"].items()}
     occ = {name: p["occurrence"] for name, p in by_prim.items()}
@@ -166,7 +247,7 @@ def task(layout: dict, req: dict, wd_parts: dict, binding: dict) -> tuple[dict, 
     t = {
         "schema": "droidstack.task/1",
         "subset_of": "droidstack.task/1 (benchmark/prompts/docs/task-data.md section 3)",
-        "task_id": TASK_ID,
+        "task_id": task_id,
         "environment": ENVIRONMENT,
         "assembly": ASSEMBLY,
         "target": {"kind": "assembled_state", "assembly": ASSEMBLY},
@@ -201,7 +282,7 @@ def task(layout: dict, req: dict, wd_parts: dict, binding: dict) -> tuple[dict, 
                          "uniformly within its jitter (isaac/cell_command_server/layouts.py)",
         },
         "physics": {"physics_hz": None, "note": "see the environment declaration"},
-        "streams": {"object_frames": [n for n in by_prim]},
+        "streams": {"object_frames": [n for n in by_prim] + list((_load("config/fixtures.yaml").get("fixtures") or {}))},
         "prompt": {"platform": {"name": "platform"}, "domain": {"name": "assembly"}, "task_layer": ""},
         "binding": {
             "schema": "droidstack.task-binding/1",
@@ -216,6 +297,10 @@ def task(layout: dict, req: dict, wd_parts: dict, binding: dict) -> tuple[dict, 
                     "occurrence frame) is prim (x) prim_from_object",
         },
     }
+    if generated is not None:
+        # Only the static occurrence's pose: the free parts' poses are drawn per seed, never read from a file.
+        fixed_layout["poses"] = {k: v for k, v in fixed_layout["poses"].items() if k == occ[fixture]}
+        t["layouts"] = generated_layouts(generated, layout, fixed_layout, occ, fixture, free)
     return t, fixed_layout
 
 
@@ -225,12 +310,23 @@ def build() -> dict[Path, str]:
     decl_text = _dump(declaration(plat, _load("config/cameras/sim.yaml")["cameras"], comp_text))
     t, fixed = task(_load(f"config/layouts/{TASK_ID}/nominal.yaml"), _load(f"config/requirements/{TASK_ID}.yaml"),
                     _load("config/parts/watchdog_parts.yaml")["parts"], json.loads((REPO / "assets/usd/fmb1/binding.json").read_text()))
-    return {
+    ft, ffixed = task(_load(f"config/layouts/{TASK_ID}/nominal.yaml"), _load(f"config/requirements/{TASK_ID}.yaml"),
+                      _load("config/parts/watchdog_parts.yaml")["parts"], json.loads((REPO / "assets/usd/fmb1/binding.json").read_text()),
+                      task_id=FLAT_TASK_ID, generated=_load(f"config/layouts/{TASK_ID}/flat_gen.yaml"))
+    files = {
         OUT / "robots" / ROBOT / "composite.yaml": comp_text,
         OUT / "environments" / ENVIRONMENT / "declaration.yaml": decl_text,
         OUT / "tasks" / TASK_ID / "task.yaml": _dump(t),
         OUT / "tasks" / TASK_ID / "layouts" / "nominal.json": json.dumps(fixed, indent=2) + "\n",
+        OUT / "tasks" / FLAT_TASK_ID / "task.yaml": _dump(ft),
+        OUT / "tasks" / FLAT_TASK_ID / "layouts" / "nominal.json": json.dumps(ffixed, indent=2) + "\n",
     }
+    for fid, f in (_load("config/fixtures.yaml").get("fixtures") or {}).items():
+        src = (REPO / f["asset"]).parent
+        for name in FIXTURE_FILES:
+            files[OUT / fixture_dir(fid) / name] = (src / name).read_text()
+        files[OUT / fixture_dir(fid) / f"{fid}.obj"] = (REPO / f["mesh_obj"]).read_text()
+    return files
 
 
 def main() -> int:

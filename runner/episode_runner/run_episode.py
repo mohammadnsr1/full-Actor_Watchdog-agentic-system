@@ -46,7 +46,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from runner.episode_runner import checker  # noqa: E402
+from runner.episode_runner import checker, referee  # noqa: E402
 from runner.episode_runner.manifest import file_record, git_state, tree_hash  # noqa: E402
 from runner.jsonl import JsonlLog, StderrPump, utc_iso  # noqa: E402
 
@@ -356,7 +356,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--task", default="config/tasks/fmb_assembly_2.yaml")
     ap.add_argument("--planner", default="executor/planner_templates/plan_given")
     ap.add_argument("--assembly", default="fmb_assembly_2")
-    ap.add_argument("--layout", default="nominal")
+    ap.add_argument("--layout", default="",
+                    help="config/layouts/<assembly>/<name>.yaml; default: the task record's layouts.cell_layout "
+                         "(fmb_assembly_2_flat_gen: flat_gen), else nominal")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--platform", default="sim")
     ap.add_argument("--episode-id", default="")
@@ -382,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
                          "(TODO(mohammad)) or pass --budget-sim-s and --wall-guard-s")
 
     task_path = (REPO / args.task) if not Path(args.task).is_absolute() else Path(args.task)
+    if not args.layout:
+        args.layout = str(((yaml.safe_load(task_path.read_text()) or {}).get("layouts") or {}).get("cell_layout") or "nominal")
     planner_dir = (REPO / args.planner).resolve() if not Path(args.planner).is_absolute() else Path(args.planner)
     req_path = REPO / "config" / "requirements" / f"{args.assembly}.yaml"
     layout_path = REPO / "config" / "layouts" / args.assembly / f"{args.layout}.yaml"
@@ -429,6 +433,12 @@ def main(argv: list[str] | None = None) -> int:
     verdict: dict[str, Any] = {"episode_id": episode_id, "outcome": "invalid", "stage": "start"}
     rn = RunnerNode(platform, cell)
     rec = wd_proc = None
+    ref_cfg = referee.config(cell)
+    # The referee's sim-side checks (at rest, released, self-collision) need the simulator's command
+    # server; another platform records them as skipped.
+    sim_referee = has_sim_clock and hasattr(rn.backends.scene, "client")
+    sampler = (referee.JointSampler(rn.node, platform.topic("joint_states"), ref_cfg["self_collision"]["step_rad"], rn.cb)
+               if sim_referee else None)
     try:
         # DDS discovery takes a few seconds before the first /clock arrives.
         deadline = time.monotonic() + 20.0
@@ -556,18 +566,32 @@ def main(argv: list[str] | None = None) -> int:
             f"(sim budget {sim_budget}s, wall guard {wall_guard}s)")
         planner_env = {k: v for k, v in base_env.items() if not k.startswith("WATCHDOG_")}
         pump = StderrPump(ep / "executor" / "planner.stderr.jsonl", "planner")
+        if sampler is not None:
+            sampler.arm(True)
         try:
             verdict["planner"] = asyncio.run(call_planner(planner_dir, task_ref, planner_env, wall_guard,
                                                           sim_budget if has_sim_clock else None, rn, pump.file(),
                                                           honour_escalation=(wd_proc is not None and (cell.get("watchdog") or {}).get("mode") == "halt_enabled")))
         finally:
             pump.close()
+            if sampler is not None:
+                sampler.arm(False)
         p = verdict["planner"]
         log(f"planner: {p.get('state')} ({p.get('outcome')}) {p.get('reason', '')}", event="planner_result",
             **{k: p.get(k) for k in ("state", "outcome", "reason", "wall_s", "sim_s")})
 
+        # The parts settle before they are judged (the labmate's referee.at_rest, on the sim clock).
+        stage(verdict, "settle")
+        acc_ids = list(((requirements.get("acceptance") or {}).get("parts") or {}))
+        if sim_referee:
+            verdict["at_rest"] = referee.wait_until_at_rest(lambda: rn.backends.scene.report_poses().data, acc_ids,
+                                                            ref_cfg["at_rest"])
+            log(f"at rest: {verdict['at_rest']['at_rest']} after {verdict['at_rest'].get('waited_sim_s')} s sim",
+                event="at_rest", at_rest=verdict["at_rest"]["at_rest"], waited_sim_s=verdict["at_rest"].get("waited_sim_s"))
+        else:
+            time.sleep(args.settle_s)
+            verdict["at_rest"] = {"at_rest": None, "skipped": "no simulator command server"}
         stage(verdict, "episode_end")
-        time.sleep(args.settle_s)
         rn.publish_episode_end(episode_id, f"planner {verdict['planner'].get('state')}")
         if wd_proc is not None:
             deadline = time.monotonic() + args.acceptance_wait_s
@@ -582,11 +606,33 @@ def main(argv: list[str] | None = None) -> int:
         after = rn.backends.scene.report_poses().data.get("poses") or {}
         verdict["placements_derived"] = derive_into(after, placements)
         verdict["checker"] = checker.check(requirements, wd_parts, before, after, symmetries)
+        if sim_referee:
+            prims = {pid: str((before.get(pid) or {}).get("prim") or f"/World/{pid}") for pid in acc_ids}
+            verdict["released"] = referee.released(lambda: rn.backends.scene.client.call("contacts_poll", since_seq=1 << 62), prims)
+            stage(verdict, "self_collision")
+            verdict["self_collision"] = referee.self_collision(rn.node, platform.service("check_state_validity"),
+                                                               sampler.samples, ref_cfg["self_collision"])
+            verdict["self_collision"]["joint_states_seen"] = sampler.seen
+            stage(verdict, "check")
+        else:
+            verdict["released"] = verdict["self_collision"] = {"ok": None, "skipped": "no simulator command server"}
+        checks = {"at_rest": verdict["at_rest"].get("at_rest"), "released": verdict["released"].get("ok"),
+                  "self_collision_free": verdict["self_collision"].get("ok")}
+        required = {"at_rest": True, "released": bool(ref_cfg["released"]["required"]),
+                    "self_collision_free": bool(ref_cfg["self_collision"]["required"])}
+        verdict["referee"] = {"checks": checks, "required": required}
+        unrun = [k for k in ("released", "self_collision_free") if required[k] and sim_referee and checks[k] is None]
         p = verdict["planner"]
         if p.get("outcome") == "protocol_error":
             verdict["outcome"] = "invalid"
+        elif unrun:
+            verdict["outcome"] = "invalid"
+            verdict["reason"] = "the referee could not check " + ", ".join(
+                f"{k} ({(verdict['released'] if k == 'released' else verdict['self_collision']).get('reason')})" for k in unrun)
         else:
-            verdict["outcome"] = "success" if (p.get("state") == "done" and verdict["checker"]["pass"]) else "failure"
+            failed = [k for k, need in required.items() if need and sim_referee and checks[k] is False]
+            verdict["referee"]["failed"] = failed
+            verdict["outcome"] = "success" if (p.get("state") == "done" and verdict["checker"]["pass"] and not failed) else "failure"
         stage(verdict, "done")
         return 0 if verdict["outcome"] == "success" else 1
     except KeyboardInterrupt:

@@ -228,6 +228,21 @@ budgets:
   episode_sim_s: 300
   episode_wall_guard_s: 900
 
+# The referee beyond the part poses (runner/episode_runner/referee.py; 2026-12-04, Mohammad: as the
+# labmate's referee). Sim only; an episode passes only if the planner returned done, every part is
+# seated (checker.py) and all three hold. A check that cannot run makes the episode invalid.
+referee:
+  # The parts settle before they are judged: the labmate's task.yaml referee.at_rest, on the sim clock.
+  at_rest: {window_s: 1.0, linear_m_s: 0.002, angular_rad_s: 0.02, min_samples: 5, sample_hz: 12.0,
+            max_wait_sim_s: 10.0, max_wait_wall_s: 90.0}
+  # No finger pad touches a part when the poses are judged (the labmate: parts released).
+  released: {required: true}
+  # The robot never touched itself: the planner's joint states every step_rad, checked with move_group's
+  # /check_state_validity; robot-link pairs only, none of two RG2 links (fingers meet on an empty close).
+  # Isaac cannot report it: self-collision is off on the arm's articulation.
+  self_collision: {required: true, step_rad: 0.01, ignore_within_prefix: [onrobot_rg2_], max_states: 8000,
+                   service_timeout_s: 5.0}
+
 health:
   # Staleness limits for the supervisor's checks (starting values 2026-11-23;
   # /joint_states and /clock run at ~38 Hz on sim). TODO(mohammad): hardware.
@@ -269,5 +284,5 @@ baseline:
   budget_episodes: 18                # evaluate_planner budget
   read_only_root: true               # the container's root filesystem; tmpfs for Claude's own state
   # The 9-seed panel of each submitted planner (tools/run_panel.py): seeds no evaluation uses
-  # (evaluate_planner counts up from 1). Meaningful once the layout has jitter ranges.
+  # (evaluate_planner counts up from 1). On fmb_assembly_2_flat_gen every seed is its own draw.
   panel_seeds: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009]

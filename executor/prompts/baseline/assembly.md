@@ -22,7 +22,8 @@ You are given:
 
 You author:
 
-- The order of the parts, grasps and regrasps, approach and insertion motions.
+- The order of the parts, grasps and regrasps, reorientations, intermediate placements,
+  approach and insertion motions.
 - Robot configurations and motions (the planning service plans collision-free paths
   against the cell's scene; direct motion is yours to make safe).
 - How each insertion is physically carried out and checked.
@@ -41,14 +42,20 @@ may fill each other's seats, one part per seat, and a part turned by one of its 
 symmetries is seated just the same.
 
 Seated parts are held by contact only: nothing is welded or attached. Before returning
-`done`, release every part, retreat, and make sure the parts stay where they are.
+`done`, release every part, retreat, and make sure the parts stay where they are. The referee
+waits for the parts to come to rest, judges them with the gripper touching none of them, and
+fails an episode in which the robot collided with itself (`docs/delivery.md` §3).
 
 ## Cell fixtures and task regions
 
-The fixture (`base1`) is static at its layout pose and never moved by contact. Parts
-start free on the table. The layout declaration says where each free part may start
-(`docs/layouts.md`); `lab__reset_scene(seed)` gives you other starting arrangements the
-task admits.
+The assembly's fixture (`base1`) is static at its layout pose and never moved by contact. The
+cell also has fixtures of its own, fixed to the table for every task: the environment
+declaration lists each one (`kind: fixture`) with its pose, its geometry and a statement of what
+it is for. Whether, when and how to use one is yours to decide.
+
+Parts start free on the table, in the orientations the layout declaration allows, which are
+not their assembled ones (`docs/layouts.md`). `lab__reset_scene(seed)` gives you the other
+starting arrangements the task admits.
 
 ## A working method
 

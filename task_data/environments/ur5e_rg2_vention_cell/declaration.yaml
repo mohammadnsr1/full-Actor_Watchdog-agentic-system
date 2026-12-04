@@ -8,11 +8,34 @@ robots:
   token_note: this cell's names are not token-prefixed or namespaced; the composite lists them in full
   composite: {path: robots/ur5e_rg2_cell/composite.yaml, sha256: e33a123c1b2a5a463e6a257277efaa1839610037d3b105b868e48016bfb8ca8b}
 contents:
-- {name: work_table, what_it_is: a rigid table (Vention frame) fixed in the cell; parts rest on its top, top_surface_z_m: 0.00488,
-  physics_material: null, note: no physics material is bound; part-on-table friction comes from the parts' printed_plastic
-    (0.8/0.6)}
+- name: work_table
+  what_it_is: a rigid table (Vention frame) fixed in the cell; parts rest on its top
+  top_surface_z_m: 0.00488
+  physics_material: {static_friction: 0.8, dynamic_friction: 0.6, restitution: 0.0}
 - {name: base1, what_it_is: 'the assembly''s base (fmb1 occurrence:00), a fixture: kinematic, never moved by contact',
   occurrence: 'occurrence:00'}
+- name: reorientation_fixture
+  kind: fixture
+  what_it_is: A rigid board with recesses, fixed to the bench in the fixture area. A part placed into a recess is
+    held at rest in an orientation it could not keep on the flat table, so it can be released and re-grasped from
+    a different side.
+  how_it_can_be_used: Set a part into it, release it, and grasp it again from another side. Nothing in the task
+    says which part uses it, in what orientation, or at which step.
+  pose:
+    frame: world
+    prim: /World/reorientation_fixture
+    pose_id: reorientation_fixture
+    position_m: [0.68, -0.42, 0.004879]
+    orientation_xyzw: [0.0, 0.0, 1.0, 0.0]
+    note: 'the prim frame: its bottom face on the table top, the 57 mm back wall on its -x side, the sloped lip
+      on +x; also on the pose channel under its id'
+  dynamics: 'static: fixed to the table, never moved by contact'
+  physics_material: {static_friction: 0.8, dynamic_friction: 0.6, restitution: 0.0}
+  geometry: {collision_mesh: environments/ur5e_rg2_vention_cell/fixtures/reorientation_fixture/reorientation_fixture.obj,
+    part_graph: environments/ur5e_rg2_vention_cell/fixtures/reorientation_fixture/part-graph.json, frame_note: 'both
+      in the prim frame, metres (the part graph''s STEP frame is the prim frame)'}
+  source: FMB board fixture.step via ~/prompt-to-assembly assets/reorientation_fixture (17ee01eb), CC BY 4.0
+  planning_world: in the planning world as the collision object of the same id (its mesh)
 frames: {world: world, sim_world: World, note: a static identity transform joins sim_world to world}
 streams:
   clock: /clock

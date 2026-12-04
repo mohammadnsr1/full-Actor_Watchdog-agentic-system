@@ -8,8 +8,9 @@ this container, `CELL_TASK_DATA` for your planner (the same files on the cell ho
 | path | what it holds |
 |---|---|
 | `tasks/<id>/task.yaml` | what is asked: target, equivalences, tolerances, layouts, binding |
-| `tasks/<id>/layouts/*.json` | the fixed layout the task's starting arrangements are drawn around |
-| `environments/<name>/declaration.yaml` | the cell: contents, frames, streams (topics), physics |
+| `tasks/<id>/layouts/*.json` | the fixed layout: the static fixture's pose (and, for a jittered regime, the free parts' poses the draws move) |
+| `environments/<name>/declaration.yaml` | the cell: contents (the table, `base1`, the cell's fixtures), frames, streams (topics), physics |
+| `environments/<name>/fixtures/<id>/` | a cell fixture's collision mesh (`<id>.obj`) and part graph, in its prim frame; its source notice |
 | `robots/<name>/composite.yaml` | the robot: joints, frames, home pose, controllers, planning service, gripper |
 | `assemblies/<name>/` | the assembly: CAD, graphs, simulation bundles (`docs/assembly-graph.md`) |
 | `prompts/docs/` | these documents |
@@ -42,6 +43,6 @@ second copy to fall back to.
 | `goal.equivalence` | `interchangeable` groups of identical occurrences; symmetric orientations are accepted by default |
 | `mate_realization` | every mate is physical only: nothing is ever welded |
 | `tolerances` | the referee's band per part (position m, orientation deg) and for the fixture staying put |
-| `layouts` | the fixed layout, the static fixture, the free parts and their seeded jitter (`docs/layouts.md`) |
-| `streams.object_frames` | the object ids published on the pose channel |
+| `layouts` | the regime, regions, the static fixture, the cell's fixtures, the free parts and how each one's start is drawn (`docs/layouts.md`) |
+| `streams.object_frames` | the object ids published on the pose channel (parts, `base1`, fixtures) |
 | `binding.objects` | per occurrence: the part label, the cell's object id (`pose_id`), its prim, and `prim_from_object`, the transform from the graph's object frame to the object's pose-channel frame |

@@ -72,12 +72,13 @@ def register(registrar):  # noqa: C901 - one block per verb
     def set(objects: dict | None = None, dynamics: dict | None = None, robot: dict | None = None, gripper: float | None = None):
         return _call("lab_set", {"objects": objects, "dynamics": dynamics, "robot": robot, "gripper": gripper})
 
-    @registrar.tool("Reset the scene to the task's layout with a seed (seed 0 = nominal), arm home, gripper open, "
-                    "then verify. Publishes a lab event.",
-                    {"seed": {"type": "integer", "default": 0}, "layout": {"type": "string", "default": "nominal"},
+    @registrar.tool("Reset the scene to the arrangement an episode of the task with this seed starts from (the "
+                    "task's layout regime: docs/layouts.md), arm home, gripper open, then verify. Leave layout empty "
+                    "for the task's own. Publishes a lab event.",
+                    {"seed": {"type": "integer", "default": 0}, "layout": {"type": "string", "default": ""},
                      "assembly": {"type": "string", "default": "fmb_assembly_2"}})
-    def reset_scene(seed: int = 0, layout: str = "nominal", assembly: str = "fmb_assembly_2"):
-        return _call("lab_reset_scene", {"seed": seed, "layout": layout, "assembly": assembly})
+    def reset_scene(seed: int = 0, layout: str = "", assembly: str = "fmb_assembly_2"):
+        return _call("lab_reset_scene", {"seed": seed, "layout": layout or "nominal", "assembly": assembly})
 
     @registrar.tool("Are the objects at rest now? Max speeds over the last window of sim time "
                     "(default: 1 s, 2 mm/s, 0.02 rad/s, 5 samples; all dynamic objects).",

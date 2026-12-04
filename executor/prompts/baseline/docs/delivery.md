@@ -47,11 +47,19 @@ one that does.
    with the task id.
 3. The call has the manifest's sim-time budget (capped by the cell) and a wall-clock
    guard; past either, the arm's goal is cancelled and the call is stopped.
-4. After it returns, the parts settle and the referee judges the end state.
+4. After it returns, the referee waits until the parts are at rest (every part slower than
+   2 mm/s and 0.02 rad/s over 1 s of simulated time, up to 10 s), then judges the end state.
 
-**PASS** means your planner returned `done` and the referee found every part seated
-within the task's tolerances (modulo symmetry and interchangeability) and the fixture
-undisturbed. Anything else is a failure, except `invalid`: the cell could not run the
+**PASS** means all of these hold:
+
+- your planner returned `done`;
+- the parts came to rest;
+- every part is seated within the task's tolerances (modulo symmetry and interchangeability),
+  and the fixture is undisturbed;
+- no part is held: neither finger touches a part when the parts are judged;
+- the robot never collided with itself during the episode. Every executed arm and gripper state
+  is checked against the robot's collision model; the two fingers meeting on an empty close does
+  not count. Anything else is a failure, except `invalid`: the cell could not run the
 episode, which is not charged.
 
 ## 4. The evidence
@@ -61,7 +69,7 @@ episode, which is not charged.
 | | |
 |---|---|
 | `evaluation.json` | the episodes, their seeds and outcomes, and the budget left |
-| `episode-K/verdict.json`, `verdict.txt` | the referee's verdict: outcome, your planner's return, each part's error to its seat |
+| `episode-K/verdict.json`, `verdict.txt` | the referee's verdict: outcome, your planner's return, each part's error to its seat, and the rest, release and self-collision checks (`referee`: which failed, the parts still moving, the part still held, the link pairs that touched) |
 | `episode-K/planner.jsonl`, `planner.stderr.jsonl` | your planner's log and raw stderr |
 | `episode-K/runner.jsonl` | the runner's stages and timings |
 | `episode-K/bag/` | the episode's MCAP bag: joint states, TF, the pose channel, your facts, the cell's physical events and pad contacts |

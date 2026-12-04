@@ -42,11 +42,11 @@ to the arm, or `ok: false` with a failure code and reason. A planner can fail on
 reachable goal now and then: retry.
 
 **The planning world keeps itself current.** It holds the table, the cell's fixed
-structure (the robot's mount and linear rail), the fixture and every part at its pose right
-now (re-synced within 0.2 s of a move), and unknown objects the cell's depth camera sees,
+structure (the robot's mount and linear rail), the cell's fixtures (each as its mesh, under its
+id), `base1` and every part at its pose right now (re-synced within 0.2 s of a move), and unknown objects the cell's depth camera sees,
 as boxes `depth_<n>`. A motion that must touch something names it in the request's
 `allowed_collision_objects` (the part being grasped on the way down to it; the part in
-hand and the fixture or seated parts it goes into on an insert): those are ignored for
+hand and the fixture or seated parts it goes into on an insert or a set-down): those are ignored for
 that request only, everything else blocks it. After closing on a part, `attach_object`
 (`attach: true`) makes it move with the gripper: it then stops being an obstacle and is
 kept clear of everything else; detach after opening. If you do neither, the cell attaches

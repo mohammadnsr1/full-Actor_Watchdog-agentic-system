@@ -191,6 +191,12 @@ acm_allowed_object_pairs:
   - [u_orange, inverted_u_yellow]
   - [u_orange, line_green]
   - [inverted_u_yellow, line_green]
+  # The reorientation fixture (2026-12-04): a part is set into it and rests against it.
+  - [reorientation_fixture, base1]
+  - [reorientation_fixture, u_brown]
+  - [reorientation_fixture, u_orange]
+  - [reorientation_fixture, inverted_u_yellow]
+  - [reorientation_fixture, line_green]
 
 objects:
   red_cube:
@@ -371,6 +377,26 @@ objects:
       mesh_path: assets/base1.obj
       # Baked at the stage's size (FMB Board 1 x0.7), so there is no further
       # scale factor here and none to undo.
+      scale: [1.0, 1.0, 1.0]
+      pose_offset:
+        position: {x: 0.0, y: 0.0, z: 0.0}
+        orientation: {x: 0.0, y: 0.0, z: 0.0, w: 1.0}
+
+  # The FMB reorientation fixture (config/fixtures.yaml, 2026-12-04): fixed to the table, static on
+  # the stage (no rigid body), so it is tracked like base1 but never moves. Its OBJ is the bundle's
+  # collider in the prim frame, written by tools/build_fmb1_stage.py --fixtures.
+  reorientation_fixture:
+    enabled: true
+    kind: object
+    object_id: reorientation_fixture
+    tf_frame: reorientation_fixture   # the scene prim name (/World/reorientation_fixture), on Isaac's TF
+    lookup_frame: world
+    class_name: fmb_reorientation_fixture
+    source: isaac_gt
+    graspable: false
+    collision:
+      type: mesh
+      mesh_path: assets/reorientation_fixture.obj
       scale: [1.0, 1.0, 1.0]
       pose_offset:
         position: {x: 0.0, y: 0.0, z: 0.0}

@@ -172,9 +172,12 @@ animated trajectory). move_group runs under both backends: it holds the planning
  planner          → episode runner         {state: done | stopped, reason}
 
  ── AFTER THE PLANNER ──
+ episode runner   → Isaac command srv      report_poses on the sim clock until the parts are at rest (referee)
  episode runner   → WatchDog               episode_end notice
  WatchDog         → episode runner         run_verdict on /watchdog/events
- episode runner   → Isaac command srv      report_poses  -> 'after' snapshot, ground-truth checker
+ episode runner   → Isaac command srv      report_poses  -> 'after' snapshot, ground-truth checker;
+                                         contacts_poll -> no pad on a part (released)
+ episode runner   → move_group             /check_state_validity on the planner's joint states (self-collision)
  episode runner   → records/<id>/          manifest.json, verdict.json, runner.jsonl
  episode runner   → authoring MCP          verdict (filtered by executor_feedback) + WatchDog halts,
                                          rulings, consultations -> the agent
@@ -257,8 +260,28 @@ See `docs/INDEPENDENCE.md` for each channel and where it is cut.
   with `interchangeable` groups (identical parts, here `u_brown`/`u_orange`)
   free to fill each other's frames, one per frame. The runner's ground-truth
   checker and the WatchDog's `inspect_acceptance` apply the same rule.
+- **The referee** (`runner/episode_runner/referee.py`, `config/cell.yaml referee`; 2026-12-04, as
+  the labmate's): a PASS also needs the parts at rest before they are judged (2 mm/s, 0.02 rad/s
+  over 1 s of sim time, up to 10 s), no finger pad on a part when they are judged, and no
+  self-collision during the episode (the planner's joint states every 0.01 rad through
+  move_group's `/check_state_validity`, robot-link pairs only, the RG2's own pairs excepted;
+  Isaac cannot report it, self-collision being off on the articulation). A check that cannot run
+  makes the episode invalid.
+- **Cell fixtures** (`config/fixtures.yaml`; 2026-12-04): the FMB reorientation fixture, the
+  labmate's bundle, static on the table right of base1 (`build_fmb1_stage.py --fixtures`), on
+  Isaac's TF and both pose channels, in the object registry with its collider as mesh (so in the
+  planning world, the WatchDog's part lists and the requirements' `bystanders`), and in the
+  environment declaration the executor agent reads.
+- **Layouts**: `config/layouts/<assembly>/<name>.yaml`, drawn by
+  `isaac/cell_command_server/layouts.py`. `nominal` (fmb_assembly_2, plan-given): fixed poses
+  with seeded jitter. `flat_gen` (fmb_assembly_2_flat_gen, the executor baseline's task;
+  `tools/make_flat_gen_layout.py`): the labmate's flat_gen draw, each free part in its stance
+  (three on their side), flipped by its proved in-plane half-turn by a coin, at a free yaw,
+  resting on its collider boxes, placed in the staging region 25 mm from the others. The task
+  record's `layouts.cell_layout` names the layout to the runner, `evaluate_planner`, the panel
+  and `lab__reset_scene`.
 - **The stage file** is only changed by tools: `build_fmb1_stage.py` (full build
-  from the pre-fmb1 commit cd4d6c7, `--cell-physics`, `--placements`,
+  from the pre-fmb1 commit cd4d6c7, `--cell-physics`, `--placements`, `--fixtures`,
   `--check-only`) and `clean_stage_render.py` (removes render products Isaac
   writes into the file when saved after Play). Both run with Isaac's own USD
   (0.24.5); see the build tool's docstring.
@@ -279,7 +302,8 @@ See `docs/INDEPENDENCE.md` for each channel and where it is cut.
 | `config/parts/` | executor and WatchDog part data, generated from `robot_backend/config/model_registry.yaml` by `tools/split_registry.py` | planner; WatchDog; checker |
 | `config/placements/<assembly>.yaml` | each placement frame relative to the fixture and each part's symmetries, derived from fmb1 (section 5); WatchDog side only | WatchDog pose source and acceptance, `cell_physical_events`, runner checker |
 | `config/assembly_views/<assembly>/` | pictures of the finished assembly | both agents (`get_assembly_views`, `assembly_reference`) |
-| `config/layouts/<assembly>/` | reset poses per layout | Isaac command server |
+| `config/layouts/<assembly>/` | reset layouts: `nominal` (poses, jitter), `flat_gen` (generated: regions, stances, flips; `tools/make_flat_gen_layout.py`) | Isaac command server, runner |
+| `config/fixtures.yaml` | the cell's fixtures: pose, function, asset | `build_fmb1_stage.py --fixtures`, `make_task_data.py` |
 | `config/mcp/`, `config/settings/` | per-role MCP configs and permissions | `run_authoring.sh`, `run_episode.py`, `run_watchdog.sh` |
 | `agents/` | WatchDog prompt templates and agent config; `agent_harness/` renders them | `role_context.py` in the WatchDog server |
 | `executor/` | `authoring_mcp/`, `planner_templates/`, `workspace/` (ignored) | authoring sessions |

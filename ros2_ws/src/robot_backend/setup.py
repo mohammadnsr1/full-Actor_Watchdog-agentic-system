@@ -39,6 +39,9 @@ setup(
                 "config/assets/u_orange.obj",
                 "config/assets/inverted_u_yellow.obj",
                 "config/assets/line_green.obj",
+                # The cell's reorientation fixture (config/fixtures.yaml), written by
+                # tools/build_fmb1_stage.py --fixtures from its bundle's collider.
+                "config/assets/reorientation_fixture.obj",
             ],
         ),
     ],

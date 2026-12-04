@@ -86,7 +86,11 @@ def build(board: Any, host: str, port: int) -> Any:
 
     original = K._tool_implementation
 
+    lab_layout = os.environ.get("KIT_LAB_LAYOUT", "").strip()     # the session task's layout (run_baseline.sh)
+
     def with_notes(canonical: str, params: dict[str, Any]) -> str:
+        if canonical == "lab.reset_scene" and lab_layout and not params.get("layout"):
+            params = {**params, "layout": lab_layout}
         out = original(canonical, params)
         notes = board.undelivered("kit." + canonical) if board.enabled else []
         return out + ("\n\nwatchdog_notes: " + json.dumps(notes, indent=2) if notes else "")

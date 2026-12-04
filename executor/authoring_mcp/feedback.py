@@ -45,6 +45,17 @@ def filter_verdict(verdict: dict[str, Any], mode: str) -> dict[str, Any]:
         out["checker"] = c if c is not None else "not run"
         if c is not None:
             out["checker_pass"] = bool(c.get("pass"))
+        if verdict.get("referee"):
+            r, a = verdict["referee"], verdict.get("at_rest") or {}
+            out["referee"] = {
+                "checks": r.get("checks"), "failed": r.get("failed", []),
+                "at_rest": {k: a.get(k) for k in ("at_rest", "waited_sim_s", "rule") if k in a}
+                           | {"objects": {o: {k: v.get(k) for k in ("at_rest", "linear_m_s", "angular_rad_s") if k in v}
+                                          for o, v in (a.get("objects") or {}).items()}},
+                "released": {k: (verdict.get("released") or {}).get(k) for k in ("ok", "held", "reason") if k in (verdict.get("released") or {})},
+                "self_collision": {k: (verdict.get("self_collision") or {}).get(k) for k in ("ok", "pairs", "checked", "reason")
+                                   if k in (verdict.get("self_collision") or {})},
+            }
     said = (verdict.get("watchdog") or {}).get("during_episode") or []
     to_executor = []
     for item in said:

@@ -8,8 +8,9 @@ from here: `git show 0d920c7:docs/NEXT_STEPS.md`.
 
 ## Where we are
 
-The sim side is built and checked live. What is left there is one full consult session.
-After that comes the hardware backend.
+The sim side is built and checked live, except the work of 2026-12-04 (the reorientation
+fixture, parts that start in any orientation, the referee's extra checks), which is built
+offline. Then one full consult session, then the hardware backend.
 
 - **The cell** (Isaac Sim 5.1, UR5e + RG2, fmb1 stage) runs unattended. Episode resets hold the
   arm at home and reset the planning world. Stage reloads and Isaac restarts are handled by
@@ -27,9 +28,8 @@ After that comes the hardware backend.
 - **The executor baseline (EB1-EB8)** is built. Checks so far: the container and the platform
   (A-D); the consult condition with both agents connected (G, G2: 20 min, the lab WatchDog
   agent armed and re-armed its monitors, no consultation yet, no evaluation reached).
-- **Committed** through 0d920c7 (the live world, robot contacts, the reset fixes). Not yet:
-  the static-world fixes and check of 2026-12-02 evening, the executor agent's robot doc, these
-  docs.
+- **Committed** through 75b5969 (the paper comparison, Opus 5.5). Not yet: the 2026-12-04
+  build: the fixture, `flat_gen`, the referee.
 
 ### The live planning world
 
@@ -40,8 +40,8 @@ Same code on sim and hardware; `config/cell.yaml planner.world_tracking` and
   - the floor: `workspace_floor`, top 3 mm under the table top;
   - the fixed cell structure: `static_objects`, five boxes for the robot mount, the linear
     rail, the cable-chain bracket, the rail's end piece and a plate;
-  - base1 and the four parts at their current poses: ground truth in sim, pose estimates on
-    hardware. They are re-synced within 0.2 s of a move of more than 1 mm or 0.5 deg, and
+  - base1, the reorientation fixture (its mesh) and the four parts at their current poses:
+    ground truth in sim, pose estimates on hardware. They are re-synced within 0.2 s of a move of more than 1 mm or 0.5 deg, and
     whenever missing;
   - on cuRobo, unknown objects from camera2's depth, as boxes `depth_<n>`. The robot (held
     part included), known objects and the robot's base are filtered out, and a voxel must be
@@ -75,26 +75,26 @@ Same code on sim and hardware; `config/cell.yaml planner.world_tracking` and
 
 ## Next
 
-1. **One full consult session (sim).** The executor agent writes a planner while the lab
-   WatchDog agent watches and consults, and the session should reach at least one evaluation.
+1. **Live checks of the 2026-12-04 work** (built offline, tests pass; `docs/EXECUTOR_BASELINE.md`
+   decisions 13-19): the reorientation fixture on the stage, the `flat_gen` layouts, and the
+   referee's rest, release and self-collision checks. Run with the test list of 2026-12-04:
+   reload the stage, restart the command server and the bringup, `--check-only`,
+   `check_static_world.py`, a few `lab_reset_scene` seeds by eye, one plan-given episode on
+   `fmb_assembly_2` (the referee must still pass it).
+2. **One full consult session (sim)** on `fmb_assembly_2_flat_gen` (the launcher's default
+   now). The executor agent writes a planner while the lab WatchDog agent watches and consults,
+   and the session should reach at least one evaluation.
    `WALL_S=7200 runner/run_baseline.sh consult` (2 h; the study's sessions are 8 h); a plumbing
-   check of the consult wiring, not a study run. Then look
-   at:
+   check of the consult wiring, not a study run. Then look at:
    - `records/authoring/<session>/` (`events_executor.jsonl`: evaluations, consultations
      requested and delivered);
    - `watchdog_lab/` (the WatchDog agent's monitors, wakes and `lag`);
    - `tools/study_metrics.py` on the session, and `tools/run_panel.py` on a submitted planner.
 
-   The executor agent's robot doc (`executor/prompts/baseline/docs/robot.md` §3) now
-   describes the live world, `allowed_collision_objects` and `attach_object`: without them its
-   planner's first grasp plan would fail on the part itself. The container mounts the host's
-   rebuilt `cell_planner_msgs`; no image rebuild is needed.
-   Compared with the paper's setup on 2026-12-04 (`docs/EXECUTOR_BASELINE.md` §2, decisions
-   13-18): the executor agent now runs `claude-opus-5-5`, the paper's model, and its robot doc
-   no longer claims seat frames on the pose channel (they are off outside plan-given runs).
-   Still to decide: the referee's checks (rest, release, self-collision) and the scaffold.
-   Still to build: parts starting in any orientation, with the FMB fixtures for reorienting.
-2. **Hardware backend** (below, and the hardware column of `docs/ARCHITECTURE.md` §9).
+   The executor agent runs `claude-opus-5-5`, the paper's model. Its docs describe the live
+   world, the generated layouts and the fixture, and the referee's checks. The container mounts
+   the host's rebuilt packages; no image rebuild is needed.
+3. **Hardware backend** (below, and the hardware column of `docs/ARCHITECTURE.md` §9).
 
 Not blocking the session, checked when convenient:
 - the depth layer with a real unknown object in the arm's path (an intruder box);
@@ -121,18 +121,27 @@ printf '{"command":"timeline","params":{"action":"play"}}\n' | nc -N 127.0.0.1 9
 printf '{"command":"health"}\n' | nc -N 127.0.0.1 9010
 # planning world against the stage (about 1 min)
 python3 tools/check_static_world.py
+# the stage against its tools (offline, Isaac's USD; fixtures, placements, physics)
+L=$(ls -d ~/isaacsim/extscache/omni.usd.libs-*); PYTHONPATH=$L LD_LIBRARY_PATH=$L/bin ~/isaacsim/python.sh tools/build_fmb1_stage.py --check-only
+# one arrangement of the flat_gen task (seed N), arm home
+printf '{"command":"lab_reset_scene","params":{"layout":"flat_gen","seed":N}}\n' | nc -N 127.0.0.1 9010
 # one plan-given episode (no agent); add --watchdog plan_blind for a WatchDog agent
 runner/episode_runner/run.sh --planner executor/planner_templates/plan_given --episode-id <id> [--seed N]
 # plan-free skeleton (expect: safe pose, then stopped, outcome failure)
 runner/episode_runner/run.sh --planner executor/planner_templates/plan_free \
   --task config/tasks/fmb_assembly_2.plan_free.yaml --episode-id <id>
-# an executor-baseline session (baseline | consult); WALL_S and MODEL override config/cell.yaml
+# an executor-baseline session (baseline | consult) [task_id, default fmb_assembly_2_flat_gen];
+# WALL_S and MODEL override config/cell.yaml
 WALL_S=7200 runner/run_baseline.sh consult
 ```
 
 - `planner.backend` changes take effect at the next supervisor start (or bringup restart).
-- Restart the bringup after `config/placements/` or `planner.world_tracking` changes; the
-  runner and the WatchDog read the placements per episode.
+- Restart the bringup after `config/placements/`, `planner.world_tracking` or registry changes;
+  the runner and the WatchDog read the placements per episode.
+- After `config/fixtures.yaml` changes: `build_fmb1_stage.py --fixtures`, rebuild `robot_backend`
+  (the registry's OBJ), `tools/make_task_data.py`, reload the stage. After a layout change:
+  `tools/make_flat_gen_layout.py`, `tools/make_task_data.py`; the command server reads the
+  layout file per reset, but restart it after a `layouts.py` change.
 - Installed ROS packages are copies: `colcon build --packages-select <pkg>` after an edit.
 - Never save the stage from Isaac after Play: each save writes that session's render products
   into the file (`tools/clean_stage_render.py --check-only` tells). The stage and placements

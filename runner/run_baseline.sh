@@ -35,7 +35,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO="$(pwd)"
 condition="${1:-baseline}"
-task_id="${2:-fmb_assembly_2}"
+task_id="${2:-fmb_assembly_2_flat_gen}"    # parts start in any orientation (2026-12-04); fmb_assembly_2 is plan-given's
 case "$condition" in baseline|consult) ;; *) echo "condition must be baseline or consult" >&2; exit 1 ;; esac
 # The executor agent's credentials. Subscription (preferred here): a long-lived token from
 # `claude setup-token`, in CLAUDE_CODE_OAUTH_TOKEN or in $CLAUDE_TOKEN_FILE (default
@@ -78,6 +78,8 @@ mkdir -p "$root/app/evaluations" "$root/session" "$records"
 cp -rL executor/planner_templates/baseline "$root/app/artifact"
 python3 tools/make_task_data.py --check || { echo "task_data/ is stale: python3 tools/make_task_data.py" >&2; exit 1; }
 python3 tools/stage_task_data.py "$root/data" --task "$task_id" > "$records/staged.json"
+# The task's cell layout (config/layouts/fmb_assembly_2/<name>.yaml) and opening seed, from its record.
+read -r TASK_LAYOUT OPENING_SEED < <(python3 -c "import sys, yaml; l = (yaml.safe_load(open(sys.argv[1])) or {}).get('layouts') or {}; print(l.get('cell_layout') or 'nominal', int(l.get('opening_seed') or 0))" "$root/data/tasks/$task_id/task.yaml")
 # The planner side's config, as the container sees it at /opt/cell/repo/config (no WatchDog files).
 mkdir -p "$root/cellroot/config/platforms" "$root/cellroot/config/cameras" "$root/cellroot/config/parts"
 cp config/cell.yaml "$root/cellroot/config/"
@@ -129,10 +131,21 @@ r = ready_planner(node, load_platform_config("sim"), yaml.safe_load(open("config
 print(f"planner reset: {'ok' if r['ok'] else r.get('last_error')} ({r.get('backend')})", file=sys.stderr)
 sys.exit(0 if r["ok"] else 1)
 PY
+  # The cell in the task's opening arrangement (task.yaml layouts.opening_seed) before the executor
+  # agent starts: "the cell starts in the task's declared layout" (its platform brief).
+  python - "$TASK_LAYOUT" "$OPENING_SEED" <<'PY' || { echo "could not put the cell into the task's opening layout" >&2; exit 1; }
+import json, sys, yaml
+from cell_backend_sim.scene import CommandServerClient
+scene = yaml.safe_load(open("config/platforms/sim.yaml"))["scene"]
+r = CommandServerClient(str(scene.get("host", "127.0.0.1")), int(scene["port"]), timeout_s=90.0).call(
+    "lab_reset_scene", assembly="fmb_assembly_2", layout=sys.argv[1], seed=int(sys.argv[2]))
+print(f"opening layout {sys.argv[1]} seed {sys.argv[2]}: {'ok' if r.get('ok') else json.dumps(r)[:600]}", file=sys.stderr)
+sys.exit(0 if r.get("ok") else 1)
+PY
 fi
 PLATFORM_SESSION_DIR="$root/app" PLATFORM_RECORD_DIR="$records" PLATFORM_CONDITION="$condition" \
 PLATFORM_TASK="$root/data/tasks/$task_id/task.yaml" PLATFORM_BUDGET="$BUDGET" CELL_REPO_ROOT="$REPO" \
-OMNI_KIT_MCP_PORT="$KIT_PORT" KIT_MCP_NAMESPACE=lab KIT_MCP_PATH="$KIT_MCP_PATH" \
+OMNI_KIT_MCP_PORT="$KIT_PORT" KIT_MCP_NAMESPACE=lab KIT_MCP_PATH="$KIT_MCP_PATH" KIT_LAB_LAYOUT="$TASK_LAYOUT" \
     setsid python executor/platform_mcp/server.py --http "$PLATFORM_MCP" --kit-http "$KIT_GW" > "$records/platform.log" 2>&1 &
 platform_pid=$!
 watchdog_pid=""

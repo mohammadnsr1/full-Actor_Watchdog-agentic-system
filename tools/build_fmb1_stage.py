@@ -6,7 +6,7 @@ Run with Isaac Sim's own USD (0.24.5), so the stage is written by the library th
 reads it, not by a newer usd-core:
 
     L=$(ls -d ~/isaacsim/extscache/omni.usd.libs-*)
-    PYTHONPATH=$L LD_LIBRARY_PATH=$L/bin ~/isaacsim/python.sh tools/build_fmb1_stage.py [--check-only | --cell-physics | --placements]
+    PYTHONPATH=$L LD_LIBRARY_PATH=$L/bin ~/isaacsim/python.sh tools/build_fmb1_stage.py [--check-only | --cell-physics | --placements | --fixtures]
 
 Prim names and prim frames stay as they are, so every pose, placement, grasp offset
 and mesh in the configs keeps its meaning. For each Board 1 prim in
@@ -22,7 +22,9 @@ Then it deletes the Board 2 prims and their reorient frames, and sets the TF pub
 targets: Board 2 targets out, the five fmb1 frames in (published as fmb1_occurrence_NN).
 Last it authors CELL_PHYSICS and the placement frames derived from fmb1's assembled state
 (below), and writes the same placements to config/placements/fmb_assembly_2.yaml;
---cell-physics and --placements do only that, on a stage that already carries the fmb1 parts.
+--cell-physics and --placements do only that, on a stage that already carries the fmb1 parts;
+--fixtures authors config/fixtures.yaml's cell fixtures (2026-12-04: the FMB reorientation fixture)
+and writes each one's collider as the object registry's OBJ.
 tools/clean_stage_render.py strips render products Isaac saved into the stage.
 
 Checks (always, and alone with --check-only): every part's visual mesh lands in world
@@ -497,6 +499,130 @@ def apply_cell_physics(lay, binding):
     return out
 
 
+# Cell fixtures (2026-12-04, Mohammad: bring the FMB fixtures for reorienting parts): each entry of
+# config/fixtures.yaml becomes /World/<id>, a reference to its bundle (static: a collider and no
+# rigid body, so contact never moves it) at its configured pose on the tabletop, its collider bound
+# to the table's physics material, its frame on Isaac's TF (PublisherTF, so report_poses, the pose
+# channels and the planning world see it). Its collider is also written as the registry's OBJ.
+FIXTURES = os.path.join(REPO, "config", "fixtures.yaml")
+
+
+def load_fixtures():
+    import yaml
+
+    return yaml.safe_load(open(FIXTURES)) or {}
+
+
+def fixture_quat(yaw_deg):
+    h = math.radians(float(yaw_deg)) / 2.0
+    return Gf.Quatd(math.cos(h), 0.0, 0.0, math.sin(h))
+
+
+def apply_fixtures(lay):
+    """Author every config/fixtures.yaml fixture on the stage root layer (idempotent)."""
+    cfg = load_fixtures()
+    world = lay.GetPrimAtPath("/World")
+    out = {}
+    for fid, f in (cfg.get("fixtures") or {}).items():
+        path = Sdf.Path(f["prim"])
+        spec = lay.GetPrimAtPath(path) or Sdf.PrimSpec(world, path.name, Sdf.SpecifierDef, "Xform")
+        rel_asset = "./" + os.path.relpath(os.path.join(REPO, f["asset"]), os.path.dirname(STAGE))
+        spec.referenceList.ClearEdits()
+        spec.referenceList.prependedItems = [Sdf.Reference(rel_asset)]
+        set_attr(spec, "xformOp:translate", Sdf.ValueTypeNames.Double3, Gf.Vec3d(*[float(v) for v in f["position"]]))
+        set_attr(spec, "xformOp:orient", Sdf.ValueTypeNames.Quatd, fixture_quat(f.get("yaw_deg", 0.0)))
+        set_attr(spec, "xformOpOrder", Sdf.ValueTypeNames.TokenArray, ["xformOp:translate", "xformOp:orient"])
+        col = lay.GetPrimAtPath(path.AppendChild("collider")) or Sdf.PrimSpec(spec, "collider", Sdf.SpecifierOver)
+        schemas = col.GetInfo("apiSchemas") if col.HasInfo("apiSchemas") else Sdf.TokenListOp()
+        if "MaterialBindingAPI" not in schemas.prependedItems:
+            schemas.prependedItems = list(schemas.prependedItems) + ["MaterialBindingAPI"]
+        col.SetInfo("apiSchemas", schemas)
+        rel = col.relationships.get("material:binding:physics") if "material:binding:physics" in col.relationships else \
+            Sdf.RelationshipSpec(col, "material:binding:physics", custom=False)
+        rel.targetPathList.explicitItems = [Sdf.Path(TABLE_MATERIAL)]
+        rel.SetInfo("bindMaterialAs", "weakerThanDescendants")
+        if f.get("display_color"):
+            vis = lay.GetPrimAtPath(path.AppendChild("visual")) or Sdf.PrimSpec(spec, "visual", Sdf.SpecifierOver)
+            set_attr(vis, "primvars:displayColor", Sdf.ValueTypeNames.Color3fArray, [Gf.Vec3f(*f["display_color"])])
+        node = lay.GetPrimAtPath(TF_NODE)
+        trel = node.relationships["inputs:targetPrims"]
+        targets = list(trel.targetPathList.explicitItems)
+        if path not in targets:
+            trel.targetPathList.explicitItems = targets + [path]
+        out[fid] = {"prim": str(path), "reference": rel_asset, "position": f["position"], "yaw_deg": f.get("yaw_deg", 0.0),
+                    "obj": write_fixture_obj(f)}
+    return out
+
+
+def fixture_collider(f):
+    """(points, triangles) of the fixture bundle's collider mesh, in its prim frame."""
+    st = Usd.Stage.Open(os.path.join(REPO, f["asset"]))
+    m = UsdGeom.Mesh(st.GetDefaultPrim().GetChild("collider"))
+    pts = [tuple(float(c) for c in p) for p in m.GetPointsAttr().Get()]
+    cnt, idx = list(m.GetFaceVertexCountsAttr().Get()), list(m.GetFaceVertexIndicesAttr().Get())
+    tris, k = [], 0
+    for c in cnt:
+        tris += [(idx[k], idx[k + j], idx[k + j + 1]) for j in range(1, c - 1)]
+        k += c
+    return pts, tris
+
+
+def write_fixture_obj(f):
+    pts, tris = fixture_collider(f)
+    out = os.path.join(REPO, f["mesh_obj"])
+    with open(out, "w") as fh:
+        fh.write(f"# {os.path.basename(f['asset'])} collider, prim frame (tools/build_fmb1_stage.py --fixtures)\n")
+        fh.writelines(f"v {x:.9f} {y:.9f} {z:.9f}\n" for x, y, z in pts)
+        fh.writelines(f"f {a + 1} {b + 1} {c + 1}\n" for a, b, c in tris)
+    return {"path": f["mesh_obj"], "vertices": len(pts), "triangles": len(tris)}
+
+
+def check_fixtures(stage_path):
+    """Every configured fixture on the stage where the config puts it: static (collider, no rigid
+    body), its bottom on the tabletop, on the TF publisher, and its registry OBJ equal to its collider."""
+    from pxr import UsdPhysics
+
+    cfg = load_fixtures()
+    st = Usd.Stage.Open(stage_path, load=Usd.Stage.LoadNone)
+    problems, report = [], {}
+    targets = [str(t) for t in st.GetPrimAtPath(TF_NODE).GetRelationship("inputs:targetPrims").GetTargets()]
+    for fid, f in (cfg.get("fixtures") or {}).items():
+        p = st.GetPrimAtPath(f["prim"])
+        if not p.IsValid():
+            problems.append(f"{fid}: {f['prim']} not on the stage (run --fixtures)")
+            continue
+        xf = UsdGeom.Xformable(p).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        t, q = xf.ExtractTranslation(), xf.ExtractRotationQuat()
+        want_q = fixture_quat(f.get("yaw_deg", 0.0))
+        dpos = max(abs(a - b) for a, b in zip(t, f["position"]))
+        dang = math.degrees(2 * math.acos(min(1.0, abs(Gf.Dot(Gf.Quatd(q.GetReal(), *q.GetImaginary()).GetNormalized(), want_q)))))
+        col = p.GetChild("collider")
+        rigid = [str(r.GetPath()) for r in Usd.PrimRange(p) if r.HasAPI(UsdPhysics.RigidBodyAPI)]
+        low = None
+        if col.IsValid():
+            pts = UsdGeom.Mesh(col).GetPointsAttr().Get() or []
+            cxf = UsdGeom.Xformable(col).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+            low = min(cxf.Transform(Gf.Vec3d(*v))[2] for v in pts) if pts else None
+        obj_pts, _ = fixture_collider(f)
+        obj_ok = os.path.isfile(os.path.join(REPO, f["mesh_obj"])) and sum(
+            1 for line in open(os.path.join(REPO, f["mesh_obj"])) if line.startswith("v ")) == len(obj_pts)
+        report[fid] = {"position_err_m": round(dpos, 9), "yaw_err_deg": round(dang, 6), "collider": col.IsValid() and col.HasAPI(UsdPhysics.CollisionAPI),
+                       "rigid_bodies": rigid, "bottom_z": low, "tf_target": f["prim"] in targets, "obj_matches": obj_ok}
+        if dpos > 1e-6 or dang > 1e-4:
+            problems.append(f"{fid}: pose off the config by {dpos} m / {dang} deg")
+        if not report[fid]["collider"]:
+            problems.append(f"{fid}: no collider with CollisionAPI")
+        if rigid:
+            problems.append(f"{fid}: rigid bodies {rigid} (a fixture must be static)")
+        if low is None or abs(low - float(cfg["table_top_z"])) > 1e-5:
+            problems.append(f"{fid}: collider bottom at z {low}, table top {cfg['table_top_z']}")
+        if not report[fid]["tf_target"]:
+            problems.append(f"{fid}: not a PublisherTF target")
+        if not obj_ok:
+            problems.append(f"{fid}: {f['mesh_obj']} missing or not the collider (run --fixtures)")
+    return problems, report
+
+
 def check(stage_path, binding, old_world=None, bundle_root_attrs=None):
     names = list(binding["parts"])
     st = open_parts_stage(stage_path, names)
@@ -612,10 +738,12 @@ def main():
     ap.add_argument("--placements", action="store_true",
                     help="author the fmb1-derived placement frames (and the WatchDog's placements file) "
                          "on a stage that already has fmb1")
+    ap.add_argument("--fixtures", action="store_true",
+                    help="author config/fixtures.yaml's cell fixtures (and their registry OBJ) on a stage that already has fmb1")
     args = ap.parse_args()
     binding = json.load(open(BINDING))
     print("USD", Usd.GetVersion())
-    if args.cell_physics or args.placements:
+    if args.cell_physics or args.placements or args.fixtures:
         lay = Sdf.Layer.FindOrOpen(STAGE)
         if not any(str(pl.assetPath).startswith("./fmb1/") for pl in lay.GetPrimAtPath("/World/base1").payloadList.prependedItems):
             sys.exit("the stage does not carry the fmb1 parts yet; run without flags first")
@@ -626,6 +754,8 @@ def main():
             apply_placements(lay, placements)
             write_placements_yaml(placements, derive_symmetries(binding))
             print("placements:", json.dumps(placements))
+        if args.fixtures:
+            print("fixtures:", json.dumps(apply_fixtures(lay)))
         lay.Save()
         args.check_only = True
     if args.check_only:
@@ -634,6 +764,8 @@ def main():
             src = Sdf.Layer.FindOrOpen(os.path.join(REPO, p["bundle"]))     # keep the layer alive while reading
             attrs[n] = {k: v.default for k, v in src.GetPrimAtPath("/" + p["body"]).attributes.items()}
         problems, report, targets = check(STAGE, binding, bundle_root_attrs=attrs)
+        fixture_problems, report["fixtures"] = check_fixtures(STAGE)
+        problems += fixture_problems
         print(json.dumps(report, indent=1)); print("TF targets:", targets)
         print("PROBLEMS:" if problems else "all checks passed", *problems, sep="\n  ")
         return 1 if problems else 0

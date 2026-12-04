@@ -1,0 +1,5634 @@
+{
+ "nodes": {
+  "edge:00": {
+   "address": "edge:00",
+   "content_digest": "44e118620906f9857d2444bc588c080e1dc0b38f6a22c01bd3f0c5ad7a436786",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0155369077446472,
+       -0.025,
+       -0.0001
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0155369077446472,
+      -0.025,
+      0.0
+     ],
+     [
+      -0.0155369077446472,
+      -0.025,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     -0.0155369077446472,
+     -0.025,
+     0.0035000000000000005
+    ],
+    "param_interval": [
+     0.0001,
+     0.0071
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:00"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:00"
+     },
+     {
+      "ref": "vertex:01"
+     }
+    ]
+   }
+  },
+  "edge:01": {
+   "address": "edge:01",
+   "content_digest": "5225d1ff5960c1baadcf0f51c9953e2e852910b0b1bc8bbffd9b5ca5fd600671",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "circle",
+     "params": {
+      "frame": {
+       "origin_m": [
+        -0.012036907744647201,
+        -0.025,
+        0.007
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        -1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        -1.0
+       ]
+      },
+      "radius_m": 0.0035
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0155369077446472,
+      -0.025,
+      0.007
+     ],
+     [
+      -0.0155369077446472,
+      -0.025,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     -0.008536907744647201,
+     -0.025,
+     0.007
+    ],
+    "param_interval": [
+     3.141592653589793,
+     9.42477796076938
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:00"
+     },
+     {
+      "ref": "face:08"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:01"
+     }
+    ]
+   }
+  },
+  "edge:02": {
+   "address": "edge:02",
+   "content_digest": "4035cd07072975c75bbd8b8d87d7a7f99e8efbd4d67626595db01acb14a69747",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "circle",
+     "params": {
+      "frame": {
+       "origin_m": [
+        -0.012036907744647201,
+        -0.025,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "radius_m": 0.0035
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0155369077446472,
+      -0.025,
+      0.0
+     ],
+     [
+      -0.0155369077446472,
+      -0.025,
+      0.0
+     ]
+    ],
+    "locator_point_m": [
+     -0.008536907744647201,
+     -0.025,
+     0.0
+    ],
+    "param_interval": [
+     3.141592653589793,
+     9.42477796076938
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:00"
+     },
+     {
+      "ref": "face:04"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:00"
+     }
+    ]
+   }
+  },
+  "edge:03": {
+   "address": "edge:03",
+   "content_digest": "30775c3413fb2c3591ae7fa819d863d7f795fd00735f7888a648a05adbd179e7",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0155369077446472,
+       0.025,
+       -0.0001
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0155369077446472,
+      0.025,
+      0.0
+     ],
+     [
+      -0.0155369077446472,
+      0.025,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     -0.0155369077446472,
+     0.025,
+     0.0035000000000000005
+    ],
+    "param_interval": [
+     0.0001,
+     0.0071
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:01"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:02"
+     },
+     {
+      "ref": "vertex:03"
+     }
+    ]
+   }
+  },
+  "edge:04": {
+   "address": "edge:04",
+   "content_digest": "215359115d7b260cc21eb36eb15a8046987dd7f0c070e43fce76a48458ee8419",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "circle",
+     "params": {
+      "frame": {
+       "origin_m": [
+        -0.012036907744647201,
+        0.025,
+        0.007
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        -1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        -1.0
+       ]
+      },
+      "radius_m": 0.0035
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0155369077446472,
+      0.025,
+      0.007
+     ],
+     [
+      -0.0155369077446472,
+      0.025,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     -0.008536907744647201,
+     0.025,
+     0.007
+    ],
+    "param_interval": [
+     3.141592653589793,
+     9.42477796076938
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:01"
+     },
+     {
+      "ref": "face:08"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:03"
+     }
+    ]
+   }
+  },
+  "edge:05": {
+   "address": "edge:05",
+   "content_digest": "1b4f0c1b20bfc7723fa8a71e82634ee6bc74bb1730c4c9d591d958eaab216622",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "circle",
+     "params": {
+      "frame": {
+       "origin_m": [
+        -0.012036907744647201,
+        0.025,
+        0.0
+       ],
+       "x_axis": [
+        1.0,
+        0.0,
+        0.0
+       ],
+       "y_axis": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "z_axis": [
+        0.0,
+        0.0,
+        1.0
+       ]
+      },
+      "radius_m": 0.0035
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0155369077446472,
+      0.025,
+      0.0
+     ],
+     [
+      -0.0155369077446472,
+      0.025,
+      0.0
+     ]
+    ],
+    "locator_point_m": [
+     -0.008536907744647201,
+     0.025,
+     0.0
+    ],
+    "param_interval": [
+     3.141592653589793,
+     9.42477796076938
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:01"
+     },
+     {
+      "ref": "face:04"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:02"
+     }
+    ]
+   }
+  },
+  "edge:06": {
+   "address": "edge:06",
+   "content_digest": "9fa336fe59c47e2709c33fa9da95323843a328104476aeb98bddca73a6a76659",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0420369077446472,
+       -0.06,
+       0.057
+      ],
+      "z_axis": [
+       -1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0420369077446472,
+      -0.06,
+      0.057
+     ],
+     [
+      -0.0490369077446472,
+      -0.06,
+      0.057
+     ]
+    ],
+    "locator_point_m": [
+     -0.045536907744647206,
+     -0.06,
+     0.057
+    ],
+    "param_interval": [
+     0.0,
+     0.006999999999999999
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:02"
+     },
+     {
+      "ref": "face:10"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:04"
+     },
+     {
+      "ref": "vertex:05"
+     }
+    ]
+   }
+  },
+  "edge:07": {
+   "address": "edge:07",
+   "content_digest": "2840e6cf9402ddba5c35fcb7e26696c383dd29e172b55af303a472ffd9457f00",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0490369077446472,
+       -0.06,
+       0.057
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       -1.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0490369077446472,
+      -0.06,
+      0.057
+     ],
+     [
+      -0.0490369077446472,
+      -0.06,
+      0.0
+     ]
+    ],
+    "locator_point_m": [
+     -0.0490369077446472,
+     -0.06,
+     0.0285
+    ],
+    "param_interval": [
+     0.0,
+     0.057
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:02"
+     },
+     {
+      "ref": "face:03"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:05"
+     },
+     {
+      "ref": "vertex:06"
+     }
+    ]
+   }
+  },
+  "edge:08": {
+   "address": "edge:08",
+   "content_digest": "3b7fe0aa0fe4fa5f3af269e59bffd50391689379849228ca7d6ae4ee7cfa469e",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0490369077446472,
+       -0.06,
+       0.0
+      ],
+      "z_axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0490369077446472,
+      -0.06,
+      0.0
+     ],
+     [
+      0.0212272458624378,
+      -0.06,
+      0.0
+     ]
+    ],
+    "locator_point_m": [
+     -0.013904830941104701,
+     -0.06,
+     0.0
+    ],
+    "param_interval": [
+     0.0,
+     0.070264153607085
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:02"
+     },
+     {
+      "ref": "face:04"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:06"
+     },
+     {
+      "ref": "vertex:07"
+     }
+    ]
+   }
+  },
+  "edge:09": {
+   "address": "edge:09",
+   "content_digest": "2804063286d6d84a5a1a134acfb535f0a76b7bdf5f5b78e1203daf800e23569e",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0212272458624378,
+       -0.06,
+       0.0
+      ],
+      "z_axis": [
+       0.6427876096865391,
+       0.0,
+       0.7660444431189782
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0212272458624378,
+      -0.06,
+      0.0
+     ],
+     [
+      0.04903690774464719,
+      -0.06,
+      0.03314226445695331
+     ]
+    ],
+    "locator_point_m": [
+     0.035132076803542495,
+     -0.06,
+     0.016571132228476657
+    ],
+    "param_interval": [
+     0.0,
+     0.04326415360708494
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:02"
+     },
+     {
+      "ref": "face:05"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:07"
+     },
+     {
+      "ref": "vertex:08"
+     }
+    ]
+   }
+  },
+  "edge:10": {
+   "address": "edge:10",
+   "content_digest": "01fd7a5574c3cfcf9b9237661bbace3739bbde19eb3e2b0f523c9e0ad16c89ed",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0490369077446472,
+       -0.06,
+       0.0331422644569533
+      ],
+      "z_axis": [
+       -0.7660444431189782,
+       0.0,
+       0.6427876096865391
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0490369077446472,
+      -0.06,
+      0.0331422644569533
+     ],
+     [
+      0.04367459664281437,
+      -0.06,
+      0.03764177772475906
+     ]
+    ],
+    "locator_point_m": [
+     0.04635575219373079,
+     -0.06,
+     0.03539202109085618
+    ],
+    "param_interval": [
+     0.0,
+     0.006999999999999983
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:02"
+     },
+     {
+      "ref": "face:06"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:08"
+     },
+     {
+      "ref": "vertex:09"
+     }
+    ]
+   }
+  },
+  "edge:11": {
+   "address": "edge:11",
+   "content_digest": "59e2d5c9e6c92b83f78f6d97cfa8796b2ebc3dd181782c426bef5b22f450d823",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0436745966428144,
+       -0.06,
+       0.0376417777247591
+      ],
+      "z_axis": [
+       -0.6427876096865391,
+       0.0,
+       -0.7660444431189782
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0436745966428144,
+      -0.06,
+      0.0376417777247591
+     ],
+     [
+      0.017963092255352833,
+      -0.06,
+      0.006999999999999965
+     ]
+    ],
+    "locator_point_m": [
+     0.030818844449083616,
+     -0.06,
+     0.022320888862379533
+    ],
+    "param_interval": [
+     0.0,
+     0.04000000000000001
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:02"
+     },
+     {
+      "ref": "face:07"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:09"
+     },
+     {
+      "ref": "vertex:10"
+     }
+    ]
+   }
+  },
+  "edge:12": {
+   "address": "edge:12",
+   "content_digest": "8111a04ea70242270bea02d8ab553dda34e2efccacc5bb411a82a11e8e377aba",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0179630922553528,
+       -0.06,
+       0.007
+      ],
+      "z_axis": [
+       -1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0179630922553528,
+      -0.06,
+      0.007
+     ],
+     [
+      -0.0420369077446472,
+      -0.06,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     -0.012036907744647201,
+     -0.06,
+     0.007
+    ],
+    "param_interval": [
+     0.0,
+     0.060000000000000005
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:02"
+     },
+     {
+      "ref": "face:08"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:10"
+     },
+     {
+      "ref": "vertex:11"
+     }
+    ]
+   }
+  },
+  "edge:13": {
+   "address": "edge:13",
+   "content_digest": "791a977f9e69bf35a87af1d4519b113fcaac08fcbfac05bb0ca529af739e215e",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0420369077446472,
+       -0.06,
+       0.007
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0420369077446472,
+      -0.06,
+      0.007
+     ],
+     [
+      -0.0420369077446472,
+      -0.06,
+      0.057
+     ]
+    ],
+    "locator_point_m": [
+     -0.0420369077446472,
+     -0.06,
+     0.032
+    ],
+    "param_interval": [
+     0.0,
+     0.05
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:02"
+     },
+     {
+      "ref": "face:09"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:04"
+     },
+     {
+      "ref": "vertex:11"
+     }
+    ]
+   }
+  },
+  "edge:14": {
+   "address": "edge:14",
+   "content_digest": "3264dc63652ec1da6a86feb13b859b0655adca1b17e4e727847a9faeaae9a679",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0490369077446472,
+       0.0,
+       0.057
+      ],
+      "z_axis": [
+       0.0,
+       -1.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0490369077446472,
+      0.06,
+      0.057
+     ],
+     [
+      -0.0490369077446472,
+      -0.06,
+      0.057
+     ]
+    ],
+    "locator_point_m": [
+     -0.0490369077446472,
+     0.0,
+     0.057
+    ],
+    "param_interval": [
+     -0.06,
+     0.06
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:03"
+     },
+     {
+      "ref": "face:10"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:05"
+     },
+     {
+      "ref": "vertex:12"
+     }
+    ]
+   }
+  },
+  "edge:15": {
+   "address": "edge:15",
+   "content_digest": "e2a658e187ca2d1416d2bea9273d6f155671cf4d3fc25e8032891fc81331f19e",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0490369077446472,
+       0.06,
+       0.057
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0490369077446472,
+      0.06,
+      0.0
+     ],
+     [
+      -0.0490369077446472,
+      0.06,
+      0.057
+     ]
+    ],
+    "locator_point_m": [
+     -0.0490369077446472,
+     0.06,
+     0.0285
+    ],
+    "param_interval": [
+     -0.057,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:03"
+     },
+     {
+      "ref": "face:11"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:12"
+     },
+     {
+      "ref": "vertex:13"
+     }
+    ]
+   }
+  },
+  "edge:16": {
+   "address": "edge:16",
+   "content_digest": "837ad075103a8d77b96ea339fe4fb8b33e1369fad47c2fa35af6b9a358ae1959",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0490369077446472,
+       0.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0490369077446472,
+      -0.06,
+      0.0
+     ],
+     [
+      -0.0490369077446472,
+      0.06,
+      0.0
+     ]
+    ],
+    "locator_point_m": [
+     -0.0490369077446472,
+     0.0,
+     0.0
+    ],
+    "param_interval": [
+     -0.06,
+     0.06
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:03"
+     },
+     {
+      "ref": "face:04"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:06"
+     },
+     {
+      "ref": "vertex:13"
+     }
+    ]
+   }
+  },
+  "edge:17": {
+   "address": "edge:17",
+   "content_digest": "dabaab27c260d3635a0d828e4999d24b7364fb7640d30e72b164cec3d954d244",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0490369077446472,
+       0.06,
+       0.0
+      ],
+      "z_axis": [
+       -1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0212272458624378,
+      0.06,
+      0.0
+     ],
+     [
+      -0.0490369077446472,
+      0.06,
+      0.0
+     ]
+    ],
+    "locator_point_m": [
+     -0.013904830941104701,
+     0.06,
+     0.0
+    ],
+    "param_interval": [
+     -0.070264153607085,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:04"
+     },
+     {
+      "ref": "face:11"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:13"
+     },
+     {
+      "ref": "vertex:14"
+     }
+    ]
+   }
+  },
+  "edge:18": {
+   "address": "edge:18",
+   "content_digest": "4580ac991eb6f95473d8e3a7b90ff7e3900c1c30dd91a738c16a4766af00c668",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0212272458624378,
+       0.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0212272458624378,
+      -0.06,
+      0.0
+     ],
+     [
+      0.0212272458624378,
+      0.06,
+      0.0
+     ]
+    ],
+    "locator_point_m": [
+     0.0212272458624378,
+     0.0,
+     0.0
+    ],
+    "param_interval": [
+     -0.06,
+     0.06
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:04"
+     },
+     {
+      "ref": "face:05"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:07"
+     },
+     {
+      "ref": "vertex:14"
+     }
+    ]
+   }
+  },
+  "edge:19": {
+   "address": "edge:19",
+   "content_digest": "a8b58b11cd87321eb9b1ee1fdb0655e06643613472d3032c09b4651e8d9e19ff",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0212272458624378,
+       0.06,
+       0.0
+      ],
+      "z_axis": [
+       -0.6427876096865391,
+       0.0,
+       -0.7660444431189782
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.04903690774464719,
+      0.06,
+      0.03314226445695331
+     ],
+     [
+      0.0212272458624378,
+      0.06,
+      0.0
+     ]
+    ],
+    "locator_point_m": [
+     0.035132076803542495,
+     0.06,
+     0.016571132228476657
+    ],
+    "param_interval": [
+     -0.04326415360708494,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:05"
+     },
+     {
+      "ref": "face:11"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:14"
+     },
+     {
+      "ref": "vertex:15"
+     }
+    ]
+   }
+  },
+  "edge:20": {
+   "address": "edge:20",
+   "content_digest": "dc865664c3cb84309db554671fbf43aeca79f65612a832e61ee9c85a9bf62924",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0490369077446472,
+       0.0,
+       0.0331422644569533
+      ],
+      "z_axis": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0490369077446472,
+      -0.06,
+      0.0331422644569533
+     ],
+     [
+      0.0490369077446472,
+      0.06,
+      0.0331422644569533
+     ]
+    ],
+    "locator_point_m": [
+     0.0490369077446472,
+     0.0,
+     0.0331422644569533
+    ],
+    "param_interval": [
+     -0.06,
+     0.06
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:05"
+     },
+     {
+      "ref": "face:06"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:08"
+     },
+     {
+      "ref": "vertex:15"
+     }
+    ]
+   }
+  },
+  "edge:21": {
+   "address": "edge:21",
+   "content_digest": "0b9dafa8f1adf76aab7ec3a3d38138ac65c9874427d6b5aaddc758992e846f9a",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0490369077446472,
+       0.06,
+       0.0331422644569533
+      ],
+      "z_axis": [
+       0.7660444431189782,
+       0.0,
+       -0.6427876096865391
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.04367459664281437,
+      0.06,
+      0.03764177772475906
+     ],
+     [
+      0.0490369077446472,
+      0.06,
+      0.0331422644569533
+     ]
+    ],
+    "locator_point_m": [
+     0.04635575219373079,
+     0.06,
+     0.03539202109085618
+    ],
+    "param_interval": [
+     -0.006999999999999983,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:06"
+     },
+     {
+      "ref": "face:11"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:15"
+     },
+     {
+      "ref": "vertex:16"
+     }
+    ]
+   }
+  },
+  "edge:22": {
+   "address": "edge:22",
+   "content_digest": "15e1d9627b6c675d355d42168cd9ada3eb3d5f8e19f0dca045f68217dfe72010",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0436745966428144,
+       0.0,
+       0.0376417777247591
+      ],
+      "z_axis": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0436745966428144,
+      -0.06,
+      0.0376417777247591
+     ],
+     [
+      0.0436745966428144,
+      0.06,
+      0.0376417777247591
+     ]
+    ],
+    "locator_point_m": [
+     0.0436745966428144,
+     0.0,
+     0.0376417777247591
+    ],
+    "param_interval": [
+     -0.06,
+     0.06
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:06"
+     },
+     {
+      "ref": "face:07"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:09"
+     },
+     {
+      "ref": "vertex:16"
+     }
+    ]
+   }
+  },
+  "edge:23": {
+   "address": "edge:23",
+   "content_digest": "58feec5a5e55bc5c35bfb5d9988e6fafd0f2b849fe8eaf0f550520336d9ba87f",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0436745966428144,
+       0.06,
+       0.0376417777247591
+      ],
+      "z_axis": [
+       0.6427876096865391,
+       0.0,
+       0.7660444431189782
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.017963092255352833,
+      0.06,
+      0.006999999999999965
+     ],
+     [
+      0.0436745966428144,
+      0.06,
+      0.0376417777247591
+     ]
+    ],
+    "locator_point_m": [
+     0.030818844449083616,
+     0.06,
+     0.022320888862379533
+    ],
+    "param_interval": [
+     -0.04000000000000001,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:07"
+     },
+     {
+      "ref": "face:11"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:16"
+     },
+     {
+      "ref": "vertex:17"
+     }
+    ]
+   }
+  },
+  "edge:24": {
+   "address": "edge:24",
+   "content_digest": "ae9c42526180015111b29d21333b847a35da14397ffa175b771295e3d8784870",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0179630922553528,
+       0.0,
+       0.007
+      ],
+      "z_axis": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      0.0179630922553528,
+      -0.06,
+      0.007
+     ],
+     [
+      0.0179630922553528,
+      0.06,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     0.0179630922553528,
+     0.0,
+     0.007
+    ],
+    "param_interval": [
+     -0.06,
+     0.06
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:07"
+     },
+     {
+      "ref": "face:08"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:10"
+     },
+     {
+      "ref": "vertex:17"
+     }
+    ]
+   }
+  },
+  "edge:25": {
+   "address": "edge:25",
+   "content_digest": "40094264ed75b0ac253f44043bfcbc32713497108d80682bbb763c8b93d1d1b2",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       0.0179630922553528,
+       0.06,
+       0.007
+      ],
+      "z_axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0420369077446472,
+      0.06,
+      0.007
+     ],
+     [
+      0.0179630922553528,
+      0.06,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     -0.012036907744647201,
+     0.06,
+     0.007
+    ],
+    "param_interval": [
+     -0.060000000000000005,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:08"
+     },
+     {
+      "ref": "face:11"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:17"
+     },
+     {
+      "ref": "vertex:18"
+     }
+    ]
+   }
+  },
+  "edge:26": {
+   "address": "edge:26",
+   "content_digest": "38cf239d41140d6f6f37bcb17fdc87a743f349d607cb06e8c93c2af226537d28",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0420369077446472,
+       0.0,
+       0.007
+      ],
+      "z_axis": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0420369077446472,
+      -0.06,
+      0.007
+     ],
+     [
+      -0.0420369077446472,
+      0.06,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     -0.0420369077446472,
+     0.0,
+     0.007
+    ],
+    "param_interval": [
+     -0.06,
+     0.06
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:08"
+     },
+     {
+      "ref": "face:09"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:11"
+     },
+     {
+      "ref": "vertex:18"
+     }
+    ]
+   }
+  },
+  "edge:27": {
+   "address": "edge:27",
+   "content_digest": "c924f29c39bd65617185f0aaecd6914f8ebd08913eda207016f98e9740e312e5",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0420369077446472,
+       0.06,
+       0.007
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       -1.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0420369077446472,
+      0.06,
+      0.057
+     ],
+     [
+      -0.0420369077446472,
+      0.06,
+      0.007
+     ]
+    ],
+    "locator_point_m": [
+     -0.0420369077446472,
+     0.06,
+     0.032
+    ],
+    "param_interval": [
+     -0.05,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:09"
+     },
+     {
+      "ref": "face:11"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:18"
+     },
+     {
+      "ref": "vertex:19"
+     }
+    ]
+   }
+  },
+  "edge:28": {
+   "address": "edge:28",
+   "content_digest": "e4bfe6aade1b4e5c487c2b1f4e5efbf72affae287c04a4aafc6f750e9545225d",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0420369077446472,
+       0.0,
+       0.057
+      ],
+      "z_axis": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0420369077446472,
+      -0.06,
+      0.057
+     ],
+     [
+      -0.0420369077446472,
+      0.06,
+      0.057
+     ]
+    ],
+    "locator_point_m": [
+     -0.0420369077446472,
+     0.0,
+     0.057
+    ],
+    "param_interval": [
+     -0.06,
+     0.06
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:09"
+     },
+     {
+      "ref": "face:10"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:04"
+     },
+     {
+      "ref": "vertex:19"
+     }
+    ]
+   }
+  },
+  "edge:29": {
+   "address": "edge:29",
+   "content_digest": "6a3c2c2b6ace9cb471fafe55a9d45fdce9cbca9004655565a3ce4ace1be443e0",
+   "node_type": "edge",
+   "payload": {
+    "curve": {
+     "curve_class": "line",
+     "params": {
+      "origin_m": [
+       -0.0420369077446472,
+       0.06,
+       0.057
+      ],
+      "z_axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "unwrapped_trim": null
+    },
+    "degenerated": false,
+    "endpoints_m": [
+     [
+      -0.0490369077446472,
+      0.06,
+      0.057
+     ],
+     [
+      -0.0420369077446472,
+      0.06,
+      0.057
+     ]
+    ],
+    "locator_point_m": [
+     -0.045536907744647206,
+     0.06,
+     0.057
+    ],
+    "param_interval": [
+     -0.006999999999999999,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {
+    "faces": [
+     {
+      "ref": "face:10"
+     },
+     {
+      "ref": "face:11"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:12"
+     },
+     {
+      "ref": "vertex:19"
+     }
+    ]
+   }
+  },
+  "face:00": {
+   "address": "face:00",
+   "content_digest": "903d63b38d408bb43d42c92bc9833c949b2ac266bf7afa043427b76d0642cd00",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     -0.008536907744647201,
+     -0.025,
+     0.0035000000000000005
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:00"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:00"
+        },
+        "next": 1,
+        "orientation": "reversed",
+        "prev": 3,
+        "seam": true,
+        "uv_bbox": [
+         9.42477786076938,
+         9.424778060769379,
+         9.99e-05,
+         0.007100100000000001
+        ],
+        "uv_first": [
+         9.42477796076938,
+         0.0001
+        ],
+        "uv_last": [
+         9.42477796076938,
+         0.0071
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:02"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 1,
+         "ref": "face:04"
+        },
+        "next": 2,
+        "orientation": "forward",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         3.1415925535897933,
+         9.424778060769379,
+         9.99e-05,
+         0.00010010000000000001
+        ],
+        "uv_first": [
+         3.141592653589793,
+         0.0001
+        ],
+        "uv_last": [
+         9.42477796076938,
+         0.0001
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:00"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:00"
+        },
+        "next": 3,
+        "orientation": "forward",
+        "prev": 1,
+        "seam": true,
+        "uv_bbox": [
+         3.1415925535897933,
+         3.141592753589793,
+         9.99e-05,
+         0.007100100000000001
+        ],
+        "uv_first": [
+         3.141592653589793,
+         0.0001
+        ],
+        "uv_last": [
+         3.141592653589793,
+         0.0071
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:01"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 1,
+         "ref": "face:08"
+        },
+        "next": 0,
+        "orientation": "forward",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         3.1415925535897933,
+         9.424778060769379,
+         0.0070999,
+         0.007100100000000001
+        ],
+        "uv_first": [
+         9.42477796076938,
+         0.0071
+        ],
+        "uv_last": [
+         3.141592653589793,
+         0.0071
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "reversed"
+     }
+    ],
+    "orientation": "reversed",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       -0.012036907744647201,
+       -0.025,
+       -0.0001
+      ],
+      "right_handed": true,
+      "x_axis": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "params": {
+      "radius_m": 0.0035
+     },
+     "periodicity": {
+      "u_period_rad": 6.283185307179586,
+      "u_periodic": true,
+      "v_periodic": false
+     },
+     "phi_datum_provenance": "step_parameterization_fallback",
+     "surface_class": "cylinder",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     3.141592653589793,
+     9.42477796076938,
+     0.0001,
+     0.0071
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:00"
+     },
+     {
+      "ref": "edge:01"
+     },
+     {
+      "ref": "edge:02"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:00"
+     },
+     {
+      "ref": "vertex:01"
+     }
+    ]
+   }
+  },
+  "face:01": {
+   "address": "face:01",
+   "content_digest": "6afd3e2303521a27a6c2fd70cd0391511d0180b124f8c538e4e2258d7d8113e5",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     -0.008536907744647201,
+     0.025,
+     0.0035000000000000005
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:03"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:01"
+        },
+        "next": 1,
+        "orientation": "reversed",
+        "prev": 3,
+        "seam": true,
+        "uv_bbox": [
+         9.42477786076938,
+         9.424778060769379,
+         9.99e-05,
+         0.007100100000000001
+        ],
+        "uv_first": [
+         9.42477796076938,
+         0.0001
+        ],
+        "uv_last": [
+         9.42477796076938,
+         0.0071
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:05"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 2,
+         "ref": "face:04"
+        },
+        "next": 2,
+        "orientation": "forward",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         3.1415925535897933,
+         9.424778060769379,
+         9.99e-05,
+         0.00010010000000000001
+        ],
+        "uv_first": [
+         3.141592653589793,
+         0.0001
+        ],
+        "uv_last": [
+         9.42477796076938,
+         0.0001
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:03"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:01"
+        },
+        "next": 3,
+        "orientation": "forward",
+        "prev": 1,
+        "seam": true,
+        "uv_bbox": [
+         3.1415925535897933,
+         3.141592753589793,
+         9.99e-05,
+         0.007100100000000001
+        ],
+        "uv_first": [
+         3.141592653589793,
+         0.0001
+        ],
+        "uv_last": [
+         3.141592653589793,
+         0.0071
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:04"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 2,
+         "ref": "face:08"
+        },
+        "next": 0,
+        "orientation": "forward",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         3.1415925535897933,
+         9.424778060769379,
+         0.0070999,
+         0.007100100000000001
+        ],
+        "uv_first": [
+         9.42477796076938,
+         0.0071
+        ],
+        "uv_last": [
+         3.141592653589793,
+         0.0071
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "reversed"
+     }
+    ],
+    "orientation": "reversed",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       -0.012036907744647201,
+       0.025,
+       -0.0001
+      ],
+      "right_handed": true,
+      "x_axis": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "params": {
+      "radius_m": 0.0035
+     },
+     "periodicity": {
+      "u_period_rad": 6.283185307179586,
+      "u_periodic": true,
+      "v_periodic": false
+     },
+     "phi_datum_provenance": "step_parameterization_fallback",
+     "surface_class": "cylinder",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     3.141592653589793,
+     9.42477796076938,
+     0.0001,
+     0.0071
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:03"
+     },
+     {
+      "ref": "edge:04"
+     },
+     {
+      "ref": "edge:05"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:02"
+     },
+     {
+      "ref": "vertex:03"
+     }
+    ]
+   }
+  },
+  "face:02": {
+   "address": "face:02",
+   "content_digest": "b6b5e15153c68065e3ba89827f1e5eae766f1d3fa29f7fc263c06f41fc9e0591",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     0.0,
+     -0.06,
+     0.0285
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:06"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:10"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 7,
+        "seam": false,
+        "uv_bbox": [
+         -0.0285001,
+         -0.0284999,
+         -0.049037007744647206,
+         -0.0420368077446472
+        ],
+        "uv_first": [
+         -0.0285,
+         -0.0420369077446472
+        ],
+        "uv_last": [
+         -0.0285,
+         -0.0490369077446472
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:07"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:03"
+        },
+        "next": 2,
+        "orientation": "forward",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -0.0285001,
+         0.0285001,
+         -0.049037007744647206,
+         -0.0490368077446472
+        ],
+        "uv_first": [
+         -0.0285,
+         -0.0490369077446472
+        ],
+        "uv_last": [
+         0.0285,
+         -0.0490369077446472
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:08"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:04"
+        },
+        "next": 3,
+        "orientation": "forward",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         0.0284999,
+         0.0285001,
+         -0.049037007744647206,
+         0.0212273458624378
+        ],
+        "uv_first": [
+         0.0285,
+         -0.0490369077446472
+        ],
+        "uv_last": [
+         0.0285,
+         0.0212272458624378
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:09"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:05"
+        },
+        "next": 4,
+        "orientation": "forward",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -0.004642364456953312,
+         0.0285001,
+         0.0212271458624378,
+         0.04903700774464719
+        ],
+        "uv_first": [
+         0.0285,
+         0.0212272458624378
+        ],
+        "uv_last": [
+         -0.004642264456953312,
+         0.04903690774464719
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:10"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:06"
+        },
+        "next": 5,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         -0.009141877724759061,
+         -0.004642164456953298,
+         0.043674496642814364,
+         0.049037007744647206
+        ],
+        "uv_first": [
+         -0.004642264456953298,
+         0.0490369077446472
+        ],
+        "uv_last": [
+         -0.009141777724759062,
+         0.04367459664281437
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:11"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:07"
+        },
+        "next": 6,
+        "orientation": "forward",
+        "prev": 4,
+        "seam": false,
+        "uv_bbox": [
+         -0.0091418777247591,
+         0.021500100000000036,
+         0.017962992255352833,
+         0.043674696642814405
+        ],
+        "uv_first": [
+         -0.0091417777247591,
+         0.0436745966428144
+        ],
+        "uv_last": [
+         0.021500000000000036,
+         0.017963092255352833
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:12"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:08"
+        },
+        "next": 7,
+        "orientation": "forward",
+        "prev": 5,
+        "seam": false,
+        "uv_bbox": [
+         0.021499900000000002,
+         0.0215001,
+         -0.042037007744647206,
+         0.0179631922553528
+        ],
+        "uv_first": [
+         0.021500000000000002,
+         0.0179630922553528
+        ],
+        "uv_last": [
+         0.021500000000000002,
+         -0.0420369077446472
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:13"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:09"
+        },
+        "next": 0,
+        "orientation": "forward",
+        "prev": 6,
+        "seam": false,
+        "uv_bbox": [
+         -0.0285001,
+         0.0215001,
+         -0.042037007744647206,
+         -0.0420368077446472
+        ],
+        "uv_first": [
+         0.021500000000000002,
+         -0.0420369077446472
+        ],
+        "uv_last": [
+         -0.0285,
+         -0.0420369077446472
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       0.0,
+       -0.06,
+       0.0285
+      ],
+      "right_handed": true,
+      "x_axis": [
+       0.0,
+       0.0,
+       -1.0
+      ],
+      "y_axis": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       -1.0,
+       0.0
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     -0.0285,
+     0.0285,
+     -0.0490369077446472,
+     0.0490369077446472
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:06"
+     },
+     {
+      "ref": "edge:07"
+     },
+     {
+      "ref": "edge:08"
+     },
+     {
+      "ref": "edge:09"
+     },
+     {
+      "ref": "edge:10"
+     },
+     {
+      "ref": "edge:11"
+     },
+     {
+      "ref": "edge:12"
+     },
+     {
+      "ref": "edge:13"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:04"
+     },
+     {
+      "ref": "vertex:05"
+     },
+     {
+      "ref": "vertex:06"
+     },
+     {
+      "ref": "vertex:07"
+     },
+     {
+      "ref": "vertex:08"
+     },
+     {
+      "ref": "vertex:09"
+     },
+     {
+      "ref": "vertex:10"
+     },
+     {
+      "ref": "vertex:11"
+     }
+    ]
+   }
+  },
+  "face:03": {
+   "address": "face:03",
+   "content_digest": "df65288699df4466d42a39101e0ab14e28ce0f4022e23c7e43d5dee26c74bc4d",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     -0.0490369077446472,
+     0.0,
+     0.0285
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:14"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:10"
+        },
+        "next": 1,
+        "orientation": "reversed",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.0569999,
+         0.057000100000000005,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.057,
+         0.06
+        ],
+        "uv_last": [
+         0.057,
+         -0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:15"
+        },
+        "mate": {
+         "coedge": 7,
+         "loop": 0,
+         "ref": "face:11"
+        },
+        "next": 2,
+        "orientation": "reversed",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.057000100000000005,
+         0.059999899999999995,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.057,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:16"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:04"
+        },
+        "next": 3,
+        "orientation": "reversed",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         1e-07,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:07"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:02"
+        },
+        "next": 0,
+        "orientation": "reversed",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.057000100000000005,
+         -0.0600001,
+         -0.059999899999999995
+        ],
+        "uv_first": [
+         0.057,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       -0.0490369077446472,
+       0.0,
+       0.0
+      ],
+      "right_handed": true,
+      "x_axis": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       -1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     0.0,
+     0.057,
+     -0.06,
+     0.06
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:07"
+     },
+     {
+      "ref": "edge:14"
+     },
+     {
+      "ref": "edge:15"
+     },
+     {
+      "ref": "edge:16"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:05"
+     },
+     {
+      "ref": "vertex:06"
+     },
+     {
+      "ref": "vertex:12"
+     },
+     {
+      "ref": "vertex:13"
+     }
+    ]
+   }
+  },
+  "face:04": {
+   "address": "face:04",
+   "content_digest": "7c5680148bbf1b40545a88369e4a6d99ad0a14bfa9d09aaf8a02a1fe0ab207f3",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     -0.013904830941104701,
+     0.0,
+     0.0
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:16"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:03"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.070264053607085,
+         0.070264253607085,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.070264153607085,
+         -0.06
+        ],
+        "uv_last": [
+         0.070264153607085,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:17"
+        },
+        "mate": {
+         "coedge": 6,
+         "loop": 0,
+         "ref": "face:11"
+        },
+        "next": 2,
+        "orientation": "reversed",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.070264253607085,
+         0.059999899999999995,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.070264153607085,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:18"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:05"
+        },
+        "next": 3,
+        "orientation": "reversed",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         1e-07,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:08"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:02"
+        },
+        "next": 0,
+        "orientation": "reversed",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.070264253607085,
+         -0.0600001,
+         -0.059999899999999995
+        ],
+        "uv_first": [
+         0.070264153607085,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     },
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:02"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:00"
+        },
+        "next": 0,
+        "orientation": "forward",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         0.029764053607085,
+         0.036764253607085004,
+         -0.0285001,
+         -0.021499900000000002
+        ],
+        "uv_first": [
+         0.036764153607085,
+         -0.025
+        ],
+        "uv_last": [
+         0.036764153607085,
+         -0.025
+        ]
+       }
+      ],
+      "role": "inner",
+      "wire_orientation": "forward"
+     },
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:05"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:01"
+        },
+        "next": 0,
+        "orientation": "forward",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         0.029764053607085,
+         0.036764253607085004,
+         0.021499900000000002,
+         0.0285001
+        ],
+        "uv_first": [
+         0.036764153607085,
+         0.025
+        ],
+        "uv_last": [
+         0.036764153607085,
+         0.025
+        ]
+       }
+      ],
+      "role": "inner",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       0.0212272458624378,
+       0.0,
+       0.0
+      ],
+      "right_handed": true,
+      "x_axis": [
+       -1.0,
+       0.0,
+       0.0
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       -1.0
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     0.0,
+     0.070264153607085,
+     -0.06,
+     0.06
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:02"
+     },
+     {
+      "ref": "edge:05"
+     },
+     {
+      "ref": "edge:08"
+     },
+     {
+      "ref": "edge:16"
+     },
+     {
+      "ref": "edge:17"
+     },
+     {
+      "ref": "edge:18"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:00"
+     },
+     {
+      "ref": "vertex:02"
+     },
+     {
+      "ref": "vertex:06"
+     },
+     {
+      "ref": "vertex:07"
+     },
+     {
+      "ref": "vertex:13"
+     },
+     {
+      "ref": "vertex:14"
+     }
+    ]
+   }
+  },
+  "face:05": {
+   "address": "face:05",
+   "content_digest": "e9e34368fa7a4ba3c5240d42c2311c6712891bffda3c0462f7c97cd6eacf18c8",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     0.03513207680354251,
+     0.0,
+     0.016571132228476643
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:18"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:04"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.043264053607084935,
+         0.04326425360708494,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.04326415360708494,
+         -0.06
+        ],
+        "uv_last": [
+         0.04326415360708494,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:19"
+        },
+        "mate": {
+         "coedge": 5,
+         "loop": 0,
+         "ref": "face:11"
+        },
+        "next": 2,
+        "orientation": "reversed",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.04326425360708494,
+         0.059999899999999995,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.04326415360708494,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:20"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:06"
+        },
+        "next": 3,
+        "orientation": "reversed",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         1e-07,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:09"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:02"
+        },
+        "next": 0,
+        "orientation": "reversed",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.04326425360708494,
+         -0.0600001,
+         -0.059999899999999995
+        ],
+        "uv_first": [
+         0.04326415360708494,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       0.0490369077446472,
+       0.0,
+       0.0331422644569533
+      ],
+      "right_handed": true,
+      "x_axis": [
+       -0.6427876096865391,
+       0.0,
+       -0.7660444431189782
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       0.7660444431189782,
+       0.0,
+       -0.6427876096865391
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     0.0,
+     0.04326415360708494,
+     -0.06,
+     0.06
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:09"
+     },
+     {
+      "ref": "edge:18"
+     },
+     {
+      "ref": "edge:19"
+     },
+     {
+      "ref": "edge:20"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:07"
+     },
+     {
+      "ref": "vertex:08"
+     },
+     {
+      "ref": "vertex:14"
+     },
+     {
+      "ref": "vertex:15"
+     }
+    ]
+   }
+  },
+  "face:06": {
+   "address": "face:06",
+   "content_digest": "59927d611025638a21dd49b2edd40749f531430f0b5e9613fefd94a0f91ebcfa",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     0.046355752193730816,
+     0.0,
+     0.03539202109085622
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:20"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:05"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.0069998999999999825,
+         0.007000099999999983,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.006999999999999983,
+         -0.06
+        ],
+        "uv_last": [
+         0.006999999999999983,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:21"
+        },
+        "mate": {
+         "coedge": 4,
+         "loop": 0,
+         "ref": "face:11"
+        },
+        "next": 2,
+        "orientation": "reversed",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.007000099999999983,
+         0.059999899999999995,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.006999999999999983,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:22"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:07"
+        },
+        "next": 3,
+        "orientation": "reversed",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         1e-07,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:10"
+        },
+        "mate": {
+         "coedge": 4,
+         "loop": 0,
+         "ref": "face:02"
+        },
+        "next": 0,
+        "orientation": "reversed",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.007000099999999983,
+         -0.0600001,
+         -0.059999899999999995
+        ],
+        "uv_first": [
+         0.006999999999999983,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       0.0436745966428144,
+       0.0,
+       0.0376417777247591
+      ],
+      "right_handed": true,
+      "x_axis": [
+       0.7660444431189782,
+       0.0,
+       -0.6427876096865391
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       0.6427876096865391,
+       0.0,
+       0.7660444431189782
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     0.0,
+     0.006999999999999983,
+     -0.06,
+     0.06
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:10"
+     },
+     {
+      "ref": "edge:20"
+     },
+     {
+      "ref": "edge:21"
+     },
+     {
+      "ref": "edge:22"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:08"
+     },
+     {
+      "ref": "vertex:09"
+     },
+     {
+      "ref": "vertex:15"
+     },
+     {
+      "ref": "vertex:16"
+     }
+    ]
+   }
+  },
+  "face:07": {
+   "address": "face:07",
+   "content_digest": "0dba845d285ee125a7d3603cd673380304d2ab6874451bcecac097ec93edd25d",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     0.030818844449083588,
+     0.0,
+     0.022320888862379568
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:22"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:06"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.039999900000000005,
+         0.04000010000000001,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.04000000000000001,
+         -0.06
+        ],
+        "uv_last": [
+         0.04000000000000001,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:23"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:11"
+        },
+        "next": 2,
+        "orientation": "reversed",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.04000010000000001,
+         0.059999899999999995,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.04000000000000001,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:24"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:08"
+        },
+        "next": 3,
+        "orientation": "reversed",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         1e-07,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:11"
+        },
+        "mate": {
+         "coedge": 5,
+         "loop": 0,
+         "ref": "face:02"
+        },
+        "next": 0,
+        "orientation": "reversed",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.04000010000000001,
+         -0.0600001,
+         -0.059999899999999995
+        ],
+        "uv_first": [
+         0.04000000000000001,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       0.0179630922553528,
+       0.0,
+       0.007
+      ],
+      "right_handed": true,
+      "x_axis": [
+       0.6427876096865391,
+       0.0,
+       0.7660444431189782
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       -0.7660444431189782,
+       0.0,
+       0.6427876096865391
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     0.0,
+     0.04000000000000001,
+     -0.06,
+     0.06
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:11"
+     },
+     {
+      "ref": "edge:22"
+     },
+     {
+      "ref": "edge:23"
+     },
+     {
+      "ref": "edge:24"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:09"
+     },
+     {
+      "ref": "vertex:10"
+     },
+     {
+      "ref": "vertex:16"
+     },
+     {
+      "ref": "vertex:17"
+     }
+    ]
+   }
+  },
+  "face:08": {
+   "address": "face:08",
+   "content_digest": "d202a95e7d2162bb8854da2f144cab7714e8ee78017aa313569b2295b1f37388",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     -0.012036907744647201,
+     0.0,
+     0.007
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:24"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:07"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.0599999,
+         0.06000010000000001,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.060000000000000005,
+         -0.06
+        ],
+        "uv_last": [
+         0.060000000000000005,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:25"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:11"
+        },
+        "next": 2,
+        "orientation": "reversed",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.06000010000000001,
+         0.059999899999999995,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.060000000000000005,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:26"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:09"
+        },
+        "next": 3,
+        "orientation": "reversed",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         1e-07,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:12"
+        },
+        "mate": {
+         "coedge": 6,
+         "loop": 0,
+         "ref": "face:02"
+        },
+        "next": 0,
+        "orientation": "reversed",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.06000010000000001,
+         -0.0600001,
+         -0.059999899999999995
+        ],
+        "uv_first": [
+         0.060000000000000005,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     },
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:01"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:00"
+        },
+        "next": 0,
+        "orientation": "forward",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         0.026499900000000003,
+         0.033500100000000005,
+         -0.0285001,
+         -0.021499900000000002
+        ],
+        "uv_first": [
+         0.026500000000000003,
+         -0.025
+        ],
+        "uv_last": [
+         0.026500000000000003,
+         -0.025
+        ]
+       }
+      ],
+      "role": "inner",
+      "wire_orientation": "forward"
+     },
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:04"
+        },
+        "mate": {
+         "coedge": 3,
+         "loop": 0,
+         "ref": "face:01"
+        },
+        "next": 0,
+        "orientation": "forward",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         0.026499900000000003,
+         0.033500100000000005,
+         0.021499900000000002,
+         0.0285001
+        ],
+        "uv_first": [
+         0.026500000000000003,
+         0.025
+        ],
+        "uv_last": [
+         0.026500000000000003,
+         0.025
+        ]
+       }
+      ],
+      "role": "inner",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       -0.0420369077446472,
+       0.0,
+       0.007
+      ],
+      "right_handed": true,
+      "x_axis": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     0.0,
+     0.060000000000000005,
+     -0.06,
+     0.06
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:01"
+     },
+     {
+      "ref": "edge:04"
+     },
+     {
+      "ref": "edge:12"
+     },
+     {
+      "ref": "edge:24"
+     },
+     {
+      "ref": "edge:25"
+     },
+     {
+      "ref": "edge:26"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:01"
+     },
+     {
+      "ref": "vertex:03"
+     },
+     {
+      "ref": "vertex:10"
+     },
+     {
+      "ref": "vertex:11"
+     },
+     {
+      "ref": "vertex:17"
+     },
+     {
+      "ref": "vertex:18"
+     }
+    ]
+   }
+  },
+  "face:09": {
+   "address": "face:09",
+   "content_digest": "0e772e13400993235d6b21d78b751888cdb5335f05db53173efd9677554ea1a2",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     -0.0420369077446472,
+     0.0,
+     0.032
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:26"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:08"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.0499999,
+         0.050000100000000006,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.05,
+         -0.06
+        ],
+        "uv_last": [
+         0.05,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:27"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:11"
+        },
+        "next": 2,
+        "orientation": "reversed",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.050000100000000006,
+         0.059999899999999995,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.05,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:28"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:10"
+        },
+        "next": 3,
+        "orientation": "reversed",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         1e-07,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:13"
+        },
+        "mate": {
+         "coedge": 7,
+         "loop": 0,
+         "ref": "face:02"
+        },
+        "next": 0,
+        "orientation": "reversed",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.050000100000000006,
+         -0.0600001,
+         -0.059999899999999995
+        ],
+        "uv_first": [
+         0.05,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       -0.0420369077446472,
+       0.0,
+       0.057
+      ],
+      "right_handed": true,
+      "x_axis": [
+       0.0,
+       0.0,
+       -1.0
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       1.0,
+       0.0,
+       0.0
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     0.0,
+     0.05,
+     -0.06,
+     0.06
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:13"
+     },
+     {
+      "ref": "edge:26"
+     },
+     {
+      "ref": "edge:27"
+     },
+     {
+      "ref": "edge:28"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:04"
+     },
+     {
+      "ref": "vertex:11"
+     },
+     {
+      "ref": "vertex:18"
+     },
+     {
+      "ref": "vertex:19"
+     }
+    ]
+   }
+  },
+  "face:10": {
+   "address": "face:10",
+   "content_digest": "747703dd58e083c724c0ee3072b63d0d7d0c19dcaf6765c1535fbfbc34acebb6",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     -0.045536907744647206,
+     0.0,
+     0.057
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:28"
+        },
+        "mate": {
+         "coedge": 2,
+         "loop": 0,
+         "ref": "face:09"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.006999899999999999,
+         0.0070000999999999996,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.006999999999999999,
+         -0.06
+        ],
+        "uv_last": [
+         0.006999999999999999,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:29"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:11"
+        },
+        "next": 2,
+        "orientation": "reversed",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.0070000999999999996,
+         0.059999899999999995,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.006999999999999999,
+         0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:14"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:03"
+        },
+        "next": 3,
+        "orientation": "forward",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         1e-07,
+         -0.0600001,
+         0.0600001
+        ],
+        "uv_first": [
+         0.0,
+         0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:06"
+        },
+        "mate": {
+         "coedge": 0,
+         "loop": 0,
+         "ref": "face:02"
+        },
+        "next": 0,
+        "orientation": "reversed",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -1e-07,
+         0.0070000999999999996,
+         -0.0600001,
+         -0.059999899999999995
+        ],
+        "uv_first": [
+         0.006999999999999999,
+         -0.06
+        ],
+        "uv_last": [
+         0.0,
+         -0.06
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       -0.0490369077446472,
+       0.0,
+       0.057
+      ],
+      "right_handed": true,
+      "x_axis": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "y_axis": [
+       0.0,
+       1.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       0.0,
+       1.0
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     0.0,
+     0.006999999999999999,
+     -0.06,
+     0.06
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:06"
+     },
+     {
+      "ref": "edge:14"
+     },
+     {
+      "ref": "edge:28"
+     },
+     {
+      "ref": "edge:29"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:04"
+     },
+     {
+      "ref": "vertex:05"
+     },
+     {
+      "ref": "vertex:12"
+     },
+     {
+      "ref": "vertex:19"
+     }
+    ]
+   }
+  },
+  "face:11": {
+   "address": "face:11",
+   "content_digest": "00a5a459187078a283dd4d3c5e1edbe0e2ebead8aeacaa2c6164faf83bf2a8de",
+   "node_type": "face",
+   "payload": {
+    "locator_point_m": [
+     0.0,
+     0.06,
+     0.0285
+    ],
+    "loops": [
+     {
+      "coedges": [
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:29"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:10"
+        },
+        "next": 1,
+        "orientation": "forward",
+        "prev": 7,
+        "seam": false,
+        "uv_bbox": [
+         0.0284999,
+         0.0285001,
+         -0.049037007744647206,
+         -0.0420368077446472
+        ],
+        "uv_first": [
+         0.0285,
+         -0.0490369077446472
+        ],
+        "uv_last": [
+         0.0285,
+         -0.0420369077446472
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:27"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:09"
+        },
+        "next": 2,
+        "orientation": "forward",
+        "prev": 0,
+        "seam": false,
+        "uv_bbox": [
+         -0.0215001,
+         0.0285001,
+         -0.042037007744647206,
+         -0.0420368077446472
+        ],
+        "uv_first": [
+         0.0285,
+         -0.0420369077446472
+        ],
+        "uv_last": [
+         -0.021500000000000002,
+         -0.0420369077446472
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:25"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:08"
+        },
+        "next": 3,
+        "orientation": "forward",
+        "prev": 1,
+        "seam": false,
+        "uv_bbox": [
+         -0.0215001,
+         -0.021499900000000002,
+         -0.042037007744647206,
+         0.0179631922553528
+        ],
+        "uv_first": [
+         -0.021500000000000002,
+         -0.0420369077446472
+        ],
+        "uv_last": [
+         -0.021500000000000002,
+         0.0179630922553528
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:23"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:07"
+        },
+        "next": 4,
+        "orientation": "forward",
+        "prev": 2,
+        "seam": false,
+        "uv_bbox": [
+         -0.021500100000000036,
+         0.0091418777247591,
+         0.017962992255352833,
+         0.043674696642814405
+        ],
+        "uv_first": [
+         -0.021500000000000036,
+         0.017963092255352833
+        ],
+        "uv_last": [
+         0.0091417777247591,
+         0.0436745966428144
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:21"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:06"
+        },
+        "next": 5,
+        "orientation": "forward",
+        "prev": 3,
+        "seam": false,
+        "uv_bbox": [
+         0.004642164456953298,
+         0.009141877724759061,
+         0.043674496642814364,
+         0.049037007744647206
+        ],
+        "uv_first": [
+         0.009141777724759062,
+         0.04367459664281437
+        ],
+        "uv_last": [
+         0.004642264456953298,
+         0.0490369077446472
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:19"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:05"
+        },
+        "next": 6,
+        "orientation": "forward",
+        "prev": 4,
+        "seam": false,
+        "uv_bbox": [
+         -0.0285001,
+         0.004642364456953312,
+         0.0212271458624378,
+         0.04903700774464719
+        ],
+        "uv_first": [
+         0.004642264456953312,
+         0.04903690774464719
+        ],
+        "uv_last": [
+         -0.0285,
+         0.0212272458624378
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:17"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:04"
+        },
+        "next": 7,
+        "orientation": "forward",
+        "prev": 5,
+        "seam": false,
+        "uv_bbox": [
+         -0.0285001,
+         -0.0284999,
+         -0.049037007744647206,
+         0.0212273458624378
+        ],
+        "uv_first": [
+         -0.0285,
+         0.0212272458624378
+        ],
+        "uv_last": [
+         -0.0285,
+         -0.0490369077446472
+        ]
+       },
+       {
+        "degenerate": false,
+        "edge": {
+         "ref": "edge:15"
+        },
+        "mate": {
+         "coedge": 1,
+         "loop": 0,
+         "ref": "face:03"
+        },
+        "next": 0,
+        "orientation": "forward",
+        "prev": 6,
+        "seam": false,
+        "uv_bbox": [
+         -0.0285001,
+         0.0285001,
+         -0.049037007744647206,
+         -0.0490368077446472
+        ],
+        "uv_first": [
+         -0.0285,
+         -0.0490369077446472
+        ],
+        "uv_last": [
+         0.0285,
+         -0.0490369077446472
+        ]
+       }
+      ],
+      "role": "outer",
+      "wire_orientation": "forward"
+     }
+    ],
+    "orientation": "forward",
+    "surface": {
+     "frame": {
+      "origin_m": [
+       0.0,
+       0.06,
+       0.0285
+      ],
+      "right_handed": true,
+      "x_axis": [
+       0.0,
+       0.0,
+       1.0
+      ],
+      "y_axis": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "z_axis": [
+       0.0,
+       1.0,
+       0.0
+      ]
+     },
+     "params": {},
+     "periodicity": {
+      "u_periodic": false,
+      "v_periodic": false
+     },
+     "surface_class": "plane",
+     "unwrapped_trim": null
+    },
+    "tolerance_m": 1e-07,
+    "uv_bbox": [
+     -0.0285,
+     0.0285,
+     -0.0490369077446472,
+     0.0490369077446472
+    ]
+   },
+   "refs": {
+    "edges": [
+     {
+      "ref": "edge:15"
+     },
+     {
+      "ref": "edge:17"
+     },
+     {
+      "ref": "edge:19"
+     },
+     {
+      "ref": "edge:21"
+     },
+     {
+      "ref": "edge:23"
+     },
+     {
+      "ref": "edge:25"
+     },
+     {
+      "ref": "edge:27"
+     },
+     {
+      "ref": "edge:29"
+     }
+    ],
+    "vertices": [
+     {
+      "ref": "vertex:12"
+     },
+     {
+      "ref": "vertex:13"
+     },
+     {
+      "ref": "vertex:14"
+     },
+     {
+      "ref": "vertex:15"
+     },
+     {
+      "ref": "vertex:16"
+     },
+     {
+      "ref": "vertex:17"
+     },
+     {
+      "ref": "vertex:18"
+     },
+     {
+      "ref": "vertex:19"
+     }
+    ]
+   }
+  },
+  "frame:object": {
+   "address": "frame:object",
+   "content_digest": "0ed862def2d6758ed5a2175147afb5fd78d0b6e8b2f3b52aa1465b688ac17eb6",
+   "node_type": "frame",
+   "payload": {
+    "orientation": "source",
+    "origin_step_m": [
+     -0.011934355199486801,
+     3.158611749156808e-18,
+     0.016564538122877902
+    ],
+    "policy": "declared centroid-origin object frame; feature ids never depend on frames"
+   },
+   "refs": {}
+  },
+  "part": {
+   "address": "part",
+   "node_type": "part",
+   "payload": {
+    "canonical_traversal": "occt-topexp-mapshapes/1",
+    "carrier_transform": {
+     "meaning": "descriptor geometry is expressed in the source STEP frame, in metres",
+     "rotation_row_major": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ],
+     "translation_m": [
+      0,
+      0,
+      0
+     ]
+    },
+    "centroid_step_m": [
+     -0.011934355199486801,
+     3.158611749156808e-18,
+     0.016564538122877902
+    ],
+    "constants_registry_sha256": "e779a0c97b963770a696b66f182342587245e79890864cbb1fb4de8d4fd17de5",
+    "counts": {
+     "edges": 30,
+     "faces": 12,
+     "shells": 1,
+     "solids": 1,
+     "support_cylinders": 2,
+     "vertices": 20,
+     "wires": 16
+    },
+    "extractor_version": "assembly-ingest/part-graph/1",
+    "kernel": {
+     "cadquery_ocp": "7.9.3.1.1",
+     "occt": "7.9.3"
+    },
+    "object_from_step": {
+     "rotation_row_major": [
+      [
+       1,
+       0,
+       0
+      ],
+      [
+       0,
+       1,
+       0
+      ],
+      [
+       0,
+       0,
+       1
+      ]
+     ],
+     "translation_m": [
+      0.011934355199486801,
+      -3.158611749156808e-18,
+      -0.016564538122877902
+     ]
+    },
+    "phi_wrap_policy": {
+     "bins": "half-open [phi_i, phi_i+1)",
+     "canonical_interval": "[0, 2*pi)",
+     "period": "2*pi",
+     "seam_canonicalization_tol": "SEAM_WRAP_TOL_RAD",
+     "wrap": "phi - 2*pi*floor(phi/(2*pi)); 2*pi represents as 0"
+    },
+    "reader": {
+     "nb_transfer_roots": 1,
+     "read.precision.mode": "File",
+     "read.precision.val": 0.001,
+     "reader": "STEPControl_Reader",
+     "xstep.cascade.unit": "M"
+    },
+    "source_filename": "reorientation_fixture.step",
+    "step_sha256": "41570f062635a66e2b0715cb20c367625fa7481a7e187cbd845ad8be45364cb9",
+    "tolerances_m": {
+     "edge": {
+      "max": 1e-07,
+      "min": 1e-07
+     },
+     "face": {
+      "max": 1e-07,
+      "min": 1e-07
+     },
+     "vertex": {
+      "max": 1e-07,
+      "min": 1e-07
+     }
+    },
+    "units": {
+     "artifact_unit": "m",
+     "source_unit": "millimetre",
+     "source_unit_scale_to_m": 0.001
+    },
+    "volume_m3": 0.0001340831058898606
+   },
+   "refs": {
+    "certificates": [],
+    "edges": [
+     {
+      "content_digest": "44e118620906f9857d2444bc588c080e1dc0b38f6a22c01bd3f0c5ad7a436786",
+      "ref": "edge:00"
+     },
+     {
+      "content_digest": "5225d1ff5960c1baadcf0f51c9953e2e852910b0b1bc8bbffd9b5ca5fd600671",
+      "ref": "edge:01"
+     },
+     {
+      "content_digest": "4035cd07072975c75bbd8b8d87d7a7f99e8efbd4d67626595db01acb14a69747",
+      "ref": "edge:02"
+     },
+     {
+      "content_digest": "30775c3413fb2c3591ae7fa819d863d7f795fd00735f7888a648a05adbd179e7",
+      "ref": "edge:03"
+     },
+     {
+      "content_digest": "215359115d7b260cc21eb36eb15a8046987dd7f0c070e43fce76a48458ee8419",
+      "ref": "edge:04"
+     },
+     {
+      "content_digest": "1b4f0c1b20bfc7723fa8a71e82634ee6bc74bb1730c4c9d591d958eaab216622",
+      "ref": "edge:05"
+     },
+     {
+      "content_digest": "9fa336fe59c47e2709c33fa9da95323843a328104476aeb98bddca73a6a76659",
+      "ref": "edge:06"
+     },
+     {
+      "content_digest": "2840e6cf9402ddba5c35fcb7e26696c383dd29e172b55af303a472ffd9457f00",
+      "ref": "edge:07"
+     },
+     {
+      "content_digest": "3b7fe0aa0fe4fa5f3af269e59bffd50391689379849228ca7d6ae4ee7cfa469e",
+      "ref": "edge:08"
+     },
+     {
+      "content_digest": "2804063286d6d84a5a1a134acfb535f0a76b7bdf5f5b78e1203daf800e23569e",
+      "ref": "edge:09"
+     },
+     {
+      "content_digest": "01fd7a5574c3cfcf9b9237661bbace3739bbde19eb3e2b0f523c9e0ad16c89ed",
+      "ref": "edge:10"
+     },
+     {
+      "content_digest": "59e2d5c9e6c92b83f78f6d97cfa8796b2ebc3dd181782c426bef5b22f450d823",
+      "ref": "edge:11"
+     },
+     {
+      "content_digest": "8111a04ea70242270bea02d8ab553dda34e2efccacc5bb411a82a11e8e377aba",
+      "ref": "edge:12"
+     },
+     {
+      "content_digest": "791a977f9e69bf35a87af1d4519b113fcaac08fcbfac05bb0ca529af739e215e",
+      "ref": "edge:13"
+     },
+     {
+      "content_digest": "3264dc63652ec1da6a86feb13b859b0655adca1b17e4e727847a9faeaae9a679",
+      "ref": "edge:14"
+     },
+     {
+      "content_digest": "e2a658e187ca2d1416d2bea9273d6f155671cf4d3fc25e8032891fc81331f19e",
+      "ref": "edge:15"
+     },
+     {
+      "content_digest": "837ad075103a8d77b96ea339fe4fb8b33e1369fad47c2fa35af6b9a358ae1959",
+      "ref": "edge:16"
+     },
+     {
+      "content_digest": "dabaab27c260d3635a0d828e4999d24b7364fb7640d30e72b164cec3d954d244",
+      "ref": "edge:17"
+     },
+     {
+      "content_digest": "4580ac991eb6f95473d8e3a7b90ff7e3900c1c30dd91a738c16a4766af00c668",
+      "ref": "edge:18"
+     },
+     {
+      "content_digest": "a8b58b11cd87321eb9b1ee1fdb0655e06643613472d3032c09b4651e8d9e19ff",
+      "ref": "edge:19"
+     },
+     {
+      "content_digest": "dc865664c3cb84309db554671fbf43aeca79f65612a832e61ee9c85a9bf62924",
+      "ref": "edge:20"
+     },
+     {
+      "content_digest": "0b9dafa8f1adf76aab7ec3a3d38138ac65c9874427d6b5aaddc758992e846f9a",
+      "ref": "edge:21"
+     },
+     {
+      "content_digest": "15e1d9627b6c675d355d42168cd9ada3eb3d5f8e19f0dca045f68217dfe72010",
+      "ref": "edge:22"
+     },
+     {
+      "content_digest": "58feec5a5e55bc5c35bfb5d9988e6fafd0f2b849fe8eaf0f550520336d9ba87f",
+      "ref": "edge:23"
+     },
+     {
+      "content_digest": "ae9c42526180015111b29d21333b847a35da14397ffa175b771295e3d8784870",
+      "ref": "edge:24"
+     },
+     {
+      "content_digest": "40094264ed75b0ac253f44043bfcbc32713497108d80682bbb763c8b93d1d1b2",
+      "ref": "edge:25"
+     },
+     {
+      "content_digest": "38cf239d41140d6f6f37bcb17fdc87a743f349d607cb06e8c93c2af226537d28",
+      "ref": "edge:26"
+     },
+     {
+      "content_digest": "c924f29c39bd65617185f0aaecd6914f8ebd08913eda207016f98e9740e312e5",
+      "ref": "edge:27"
+     },
+     {
+      "content_digest": "e4bfe6aade1b4e5c487c2b1f4e5efbf72affae287c04a4aafc6f750e9545225d",
+      "ref": "edge:28"
+     },
+     {
+      "content_digest": "6a3c2c2b6ace9cb471fafe55a9d45fdce9cbca9004655565a3ce4ace1be443e0",
+      "ref": "edge:29"
+     }
+    ],
+    "faces": [
+     {
+      "content_digest": "903d63b38d408bb43d42c92bc9833c949b2ac266bf7afa043427b76d0642cd00",
+      "ref": "face:00"
+     },
+     {
+      "content_digest": "6afd3e2303521a27a6c2fd70cd0391511d0180b124f8c538e4e2258d7d8113e5",
+      "ref": "face:01"
+     },
+     {
+      "content_digest": "b6b5e15153c68065e3ba89827f1e5eae766f1d3fa29f7fc263c06f41fc9e0591",
+      "ref": "face:02"
+     },
+     {
+      "content_digest": "df65288699df4466d42a39101e0ab14e28ce0f4022e23c7e43d5dee26c74bc4d",
+      "ref": "face:03"
+     },
+     {
+      "content_digest": "7c5680148bbf1b40545a88369e4a6d99ad0a14bfa9d09aaf8a02a1fe0ab207f3",
+      "ref": "face:04"
+     },
+     {
+      "content_digest": "e9e34368fa7a4ba3c5240d42c2311c6712891bffda3c0462f7c97cd6eacf18c8",
+      "ref": "face:05"
+     },
+     {
+      "content_digest": "59927d611025638a21dd49b2edd40749f531430f0b5e9613fefd94a0f91ebcfa",
+      "ref": "face:06"
+     },
+     {
+      "content_digest": "0dba845d285ee125a7d3603cd673380304d2ab6874451bcecac097ec93edd25d",
+      "ref": "face:07"
+     },
+     {
+      "content_digest": "d202a95e7d2162bb8854da2f144cab7714e8ee78017aa313569b2295b1f37388",
+      "ref": "face:08"
+     },
+     {
+      "content_digest": "0e772e13400993235d6b21d78b751888cdb5335f05db53173efd9677554ea1a2",
+      "ref": "face:09"
+     },
+     {
+      "content_digest": "747703dd58e083c724c0ee3072b63d0d7d0c19dcaf6765c1535fbfbc34acebb6",
+      "ref": "face:10"
+     },
+     {
+      "content_digest": "00a5a459187078a283dd4d3c5e1edbe0e2ebead8aeacaa2c6164faf83bf2a8de",
+      "ref": "face:11"
+     }
+    ],
+    "frames": [
+     {
+      "ref": "frame:object"
+     }
+    ],
+    "supports": [
+     {
+      "content_digest": "53b3116ca1f0c560afbff8bdd2177cd6ea5eac95df234d7220c9098467446e84",
+      "ref": "support:cyl:00"
+     },
+     {
+      "content_digest": "d9cd73a3c3200078a3e68038b4927b95334dfabccc99d0e11f2f3ac9c8caef0f",
+      "ref": "support:cyl:01"
+     }
+    ],
+    "vertices": [
+     {
+      "content_digest": "d81124602a41dff64651c163d9097c6f10f5c251f913c4c42bf8e92d698b6545",
+      "ref": "vertex:00"
+     },
+     {
+      "content_digest": "8bd8c2a6adf980f36c2a36f5066566e7c51dc3fd3f0409533868f114bcc9eff9",
+      "ref": "vertex:01"
+     },
+     {
+      "content_digest": "c40a335d554ff80e263dcc5babc5e1889fe8b8926605df927ba7e6053e22bdef",
+      "ref": "vertex:02"
+     },
+     {
+      "content_digest": "94f948c1d2d3033bd5a42c322c99883ddc160e7221fce79d8e54973bb56b097d",
+      "ref": "vertex:03"
+     },
+     {
+      "content_digest": "827305ac03570ba5f75cbe8cc8b8703ae66a3ea60a35173434bb7e7eec0fac95",
+      "ref": "vertex:04"
+     },
+     {
+      "content_digest": "60f290b4df9c3619120ddca1b372b71ef85627b002069e6a915be72b8debd540",
+      "ref": "vertex:05"
+     },
+     {
+      "content_digest": "2ccbe11032d5c26c9e3dcb876d8191b7a93027ef0d290386a76816428f48535c",
+      "ref": "vertex:06"
+     },
+     {
+      "content_digest": "3436b3cf88a5e461d39da1aa7e1c4a2ded57482f52e809ae1d3ce4f4c92118a2",
+      "ref": "vertex:07"
+     },
+     {
+      "content_digest": "e4fbf682ef276dfa222b48586267b4233602f35f863b6bea4d0e67e89244efd9",
+      "ref": "vertex:08"
+     },
+     {
+      "content_digest": "7601a5648c57bf1b86cbf6ec61f8ee8c34b34820800f029614f491252cbf843c",
+      "ref": "vertex:09"
+     },
+     {
+      "content_digest": "aac128d407abd01fb2d9621f25c15495fa3f69b5ab9a68a78e4501b00e03ee1c",
+      "ref": "vertex:10"
+     },
+     {
+      "content_digest": "f0a99d14ad44d17e885d3c8c18eef7a325751812f7e5339c48615b8ad5d45f16",
+      "ref": "vertex:11"
+     },
+     {
+      "content_digest": "f123918e3c7214702bb65c1bea17c1707f87cb85080fcc56fc240d9953904d90",
+      "ref": "vertex:12"
+     },
+     {
+      "content_digest": "fc183c94dacc9a2cf50c11ac4e2a0639b6c1fa26d01ad26773d096052f9efcc8",
+      "ref": "vertex:13"
+     },
+     {
+      "content_digest": "ac2fbf112ca5bcfa4373ea4a3b3fcf2be86a0990793072c1831d8c73a0e51768",
+      "ref": "vertex:14"
+     },
+     {
+      "content_digest": "2f22c364bc1a814e3f8440fcf371f7aa7c413c1de5c08708885cf2f737bc5f2c",
+      "ref": "vertex:15"
+     },
+     {
+      "content_digest": "365ba75d61956c8e482b874348167d23a1d8799326a2e9300e0bb55f85c6ba02",
+      "ref": "vertex:16"
+     },
+     {
+      "content_digest": "441632afd3c44b27787880b7339910289ba3d26f4665fe8b5b3c7f2631efe59e",
+      "ref": "vertex:17"
+     },
+     {
+      "content_digest": "9f405f8acaec439535928f9f3a736a897530c9a9e4748edba8a7fe0bcead9084",
+      "ref": "vertex:18"
+     },
+     {
+      "content_digest": "61bd9264afa6c033c180ca47756f21355dc2639abcd1f44d030b9a4ec32a9258",
+      "ref": "vertex:19"
+     }
+    ]
+   }
+  },
+  "support:cyl:00": {
+   "address": "support:cyl:00",
+   "content_digest": "53b3116ca1f0c560afbff8bdd2177cd6ea5eac95df234d7220c9098467446e84",
+   "node_type": "support_cylinder",
+   "payload": {
+    "frame": {
+     "origin_m": [
+      -0.012036907744647201,
+      -0.025,
+      0.0
+     ],
+     "phi_datum_provenance": "step_parameterization_fallback",
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "y_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "z_axis": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    "phi_wrap_policy": {
+     "bins": "half-open [phi_i, phi_i+1)",
+     "canonical_interval": "[0, 2*pi)",
+     "period": "2*pi",
+     "seam_canonicalization_tol": "SEAM_WRAP_TOL_RAD",
+     "wrap": "phi - 2*pi*floor(phi/(2*pi)); 2*pi represents as 0"
+    },
+    "radius_m": 0.0035
+   },
+   "refs": {
+    "member_faces": [
+     {
+      "ref": "face:00"
+     }
+    ]
+   }
+  },
+  "support:cyl:01": {
+   "address": "support:cyl:01",
+   "content_digest": "d9cd73a3c3200078a3e68038b4927b95334dfabccc99d0e11f2f3ac9c8caef0f",
+   "node_type": "support_cylinder",
+   "payload": {
+    "frame": {
+     "origin_m": [
+      -0.012036907744647201,
+      0.025,
+      0.0
+     ],
+     "phi_datum_provenance": "step_parameterization_fallback",
+     "x_axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "y_axis": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "z_axis": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    "phi_wrap_policy": {
+     "bins": "half-open [phi_i, phi_i+1)",
+     "canonical_interval": "[0, 2*pi)",
+     "period": "2*pi",
+     "seam_canonicalization_tol": "SEAM_WRAP_TOL_RAD",
+     "wrap": "phi - 2*pi*floor(phi/(2*pi)); 2*pi represents as 0"
+    },
+    "radius_m": 0.0035
+   },
+   "refs": {
+    "member_faces": [
+     {
+      "ref": "face:01"
+     }
+    ]
+   }
+  },
+  "vertex:00": {
+   "address": "vertex:00",
+   "content_digest": "d81124602a41dff64651c163d9097c6f10f5c251f913c4c42bf8e92d698b6545",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0155369077446472,
+     -0.025,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:01": {
+   "address": "vertex:01",
+   "content_digest": "8bd8c2a6adf980f36c2a36f5066566e7c51dc3fd3f0409533868f114bcc9eff9",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0155369077446472,
+     -0.025,
+     0.007
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:02": {
+   "address": "vertex:02",
+   "content_digest": "c40a335d554ff80e263dcc5babc5e1889fe8b8926605df927ba7e6053e22bdef",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0155369077446472,
+     0.025,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:03": {
+   "address": "vertex:03",
+   "content_digest": "94f948c1d2d3033bd5a42c322c99883ddc160e7221fce79d8e54973bb56b097d",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0155369077446472,
+     0.025,
+     0.007
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:04": {
+   "address": "vertex:04",
+   "content_digest": "827305ac03570ba5f75cbe8cc8b8703ae66a3ea60a35173434bb7e7eec0fac95",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0420369077446472,
+     -0.06,
+     0.057
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:05": {
+   "address": "vertex:05",
+   "content_digest": "60f290b4df9c3619120ddca1b372b71ef85627b002069e6a915be72b8debd540",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0490369077446472,
+     -0.06,
+     0.057
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:06": {
+   "address": "vertex:06",
+   "content_digest": "2ccbe11032d5c26c9e3dcb876d8191b7a93027ef0d290386a76816428f48535c",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0490369077446472,
+     -0.06,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:07": {
+   "address": "vertex:07",
+   "content_digest": "3436b3cf88a5e461d39da1aa7e1c4a2ded57482f52e809ae1d3ce4f4c92118a2",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     0.0212272458624378,
+     -0.06,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:08": {
+   "address": "vertex:08",
+   "content_digest": "e4fbf682ef276dfa222b48586267b4233602f35f863b6bea4d0e67e89244efd9",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     0.0490369077446472,
+     -0.06,
+     0.0331422644569533
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:09": {
+   "address": "vertex:09",
+   "content_digest": "7601a5648c57bf1b86cbf6ec61f8ee8c34b34820800f029614f491252cbf843c",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     0.0436745966428144,
+     -0.06,
+     0.0376417777247591
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:10": {
+   "address": "vertex:10",
+   "content_digest": "aac128d407abd01fb2d9621f25c15495fa3f69b5ab9a68a78e4501b00e03ee1c",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     0.0179630922553528,
+     -0.06,
+     0.007
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:11": {
+   "address": "vertex:11",
+   "content_digest": "f0a99d14ad44d17e885d3c8c18eef7a325751812f7e5339c48615b8ad5d45f16",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0420369077446472,
+     -0.06,
+     0.007
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:12": {
+   "address": "vertex:12",
+   "content_digest": "f123918e3c7214702bb65c1bea17c1707f87cb85080fcc56fc240d9953904d90",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0490369077446472,
+     0.06,
+     0.057
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:13": {
+   "address": "vertex:13",
+   "content_digest": "fc183c94dacc9a2cf50c11ac4e2a0639b6c1fa26d01ad26773d096052f9efcc8",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0490369077446472,
+     0.06,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:14": {
+   "address": "vertex:14",
+   "content_digest": "ac2fbf112ca5bcfa4373ea4a3b3fcf2be86a0990793072c1831d8c73a0e51768",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     0.0212272458624378,
+     0.06,
+     0.0
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:15": {
+   "address": "vertex:15",
+   "content_digest": "2f22c364bc1a814e3f8440fcf371f7aa7c413c1de5c08708885cf2f737bc5f2c",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     0.0490369077446472,
+     0.06,
+     0.0331422644569533
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:16": {
+   "address": "vertex:16",
+   "content_digest": "365ba75d61956c8e482b874348167d23a1d8799326a2e9300e0bb55f85c6ba02",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     0.0436745966428144,
+     0.06,
+     0.0376417777247591
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:17": {
+   "address": "vertex:17",
+   "content_digest": "441632afd3c44b27787880b7339910289ba3d26f4665fe8b5b3c7f2631efe59e",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     0.0179630922553528,
+     0.06,
+     0.007
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:18": {
+   "address": "vertex:18",
+   "content_digest": "9f405f8acaec439535928f9f3a736a897530c9a9e4748edba8a7fe0bcead9084",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0420369077446472,
+     0.06,
+     0.007
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  },
+  "vertex:19": {
+   "address": "vertex:19",
+   "content_digest": "61bd9264afa6c033c180ca47756f21355dc2639abcd1f44d030b9a4ec32a9258",
+   "node_type": "vertex",
+   "payload": {
+    "point_m": [
+     -0.0420369077446472,
+     0.06,
+     0.057
+    ],
+    "tolerance_m": 1e-07
+   },
+   "refs": {}
+  }
+ },
+ "schema": "assembly-ingest/part-graph/1"
+}

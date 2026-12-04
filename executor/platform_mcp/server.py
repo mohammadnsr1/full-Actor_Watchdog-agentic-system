@@ -212,6 +212,17 @@ def _verdict_text(fb: dict[str, Any]) -> str:
         lines.append(f"parts placed: {c.get('parts_placed')}/{c.get('parts_required')}")
         for pid, r in (c.get("parts") or {}).items():
             lines.append(f"  {pid}: {r.get('status')} {r.get('position_error_m', '')} m {r.get('orientation_error_deg', '')} deg")
+    ref = fb.get("referee") or {}
+    if ref:
+        a, rel, sc = ref.get("at_rest") or {}, ref.get("released") or {}, ref.get("self_collision") or {}
+        lines.append(f"parts at rest: {a.get('at_rest')} (waited {a.get('waited_sim_s')} s sim)")
+        for o, v in (a.get("objects") or {}).items():
+            if v.get("at_rest") is False:
+                lines.append(f"  {o}: still moving, {v.get('linear_m_s')} m/s {v.get('angular_rad_s')} rad/s")
+        lines.append(f"parts released: {rel.get('ok')}" + (f" (held: {[h.get('part') for h in rel.get('held') or []]})" if rel.get("held") else ""))
+        lines.append(f"no self-collision: {sc.get('ok')}" + (f" (pairs: {sorted(sc.get('pairs') or {})})" if sc.get("pairs") else ""))
+        if ref.get("failed"):
+            lines.append(f"referee failed: {', '.join(ref['failed'])}")
     return "\n".join(lines) + "\n"
 
 
