@@ -59,7 +59,7 @@ take `allowed=`, and `Worker.attach_part / detach_part` call `attach_object`.
 
 | stream | what |
 |---|---|
-| `streams.object_poses` (`/camera1/poses`, `vision_msgs/Detection3DArray`) | one detection per id: `results[0].hypothesis.class_id` is the object id (`task.yaml streams.object_frames`), `results[0].pose.pose` its prim-frame pose in `world`. On this cell the channel also carries `<part>_placement` frames, the poses the referee seats each part at. Simulator truth at 20 Hz |
+| `streams.object_poses` (`/camera1/poses`, `vision_msgs/Detection3DArray`) | one detection per id: `results[0].hypothesis.class_id` is the object id (`task.yaml streams.object_frames`), `results[0].pose.pose` its prim-frame pose in `world`. Simulator truth at 20 Hz. Where a part must end up is not on the channel: compose the fixture's pose with the assembly graph's seated pose (`docs/assembly-graph.md` §1) |
 | TF | the robot's links and `tcp` |
 | `streams.camera1_images` | the wrist camera's RGB, depth (metres) and intrinsics; `optical_frame` on TF |
 | `streams.gripper_width` | the RG2's true finger gap (m) |

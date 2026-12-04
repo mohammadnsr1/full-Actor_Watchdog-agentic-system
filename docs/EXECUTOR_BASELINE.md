@@ -63,6 +63,30 @@ Answers to the first open questions (Mohammad, 2026-11-24):
     networking; Isaac in a container may come later.
 12. **The 9-seed panel runs with the WatchDog** in the `consult` condition.
 
+Against the paper (Inbaraj and Starly, "Prompt to Assembly"), Mohammad, 2026-12-04:
+
+13. **Model**: the paper's: `claude-opus-5-5` through Claude Code, default effort and context
+    (the paper also ran Fable 5.1). `config/cell.yaml baseline.model`.
+14. **Motion planning is given**: the first deliberate difference from the benchmark (keeps
+    decision 4). The paper gives no planner and its programs wrote their own IK and collision
+    checks; here the planning service plans against the live world, and direct motion
+    (`move_joints`, `jog`, `move_robot`) stays for custom motions.
+15. **Parts may start in any orientation**, as in the paper's `fmb1_assemble_ur5e_rg2_flat_gen`
+    (generated layouts, yaw and flip free, three parts lying flat): reorientation, and the
+    FMB fixtures for it, come to this cell. Not built yet.
+16. **Tolerance** stays 2 mm / 5 deg for now (the paper: 1 mm per mate-frame axis, 1 deg).
+17. **No per-mate verification call**: the paper's planner calls `execute_mate` after each mate
+    and gets the measured error; here the WatchDog watches the physical evidence. In the
+    `baseline` condition the planner has the pose channel only.
+18. **Seat frames** (`<part>_placement` on `/camera1/poses`) are published only in plan-given
+    episodes (the WatchDog paper's condition). Baseline and plan-free runs switch them off; the
+    planner composes the fixture's pose with the graph's seated poses.
+
+Other differences, not decided: the starting scaffold carries a ROS client (`worker.py`) where
+the paper's is empty; the referee judges after a fixed wall-clock settle and checks neither
+rest, release nor self-collision; episodes reset the same Isaac instead of a fresh twin; the
+container reaches the internet (the paper's reaches the model API and a pip mirror only).
+
 ## 3. Conditions
 
 | | `baseline` | `consult` |

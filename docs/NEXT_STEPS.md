@@ -1,6 +1,6 @@
 # Next steps
 
-Updated 2026-12-02. Where the project stands and what comes next; kept current as we go.
+Updated 2026-12-04. Where the project stands and what comes next; kept current as we go.
 How it fits together: `docs/ARCHITECTURE.md`. How we got here (every live check, every fix):
 `docs/PROGRESS.md`. The executor-baseline plan and decisions: `docs/EXECUTOR_BASELINE.md`.
 The long-form notes of every live check up to 2026-12-02 (costs, per-run findings) were pruned
@@ -77,7 +77,8 @@ Same code on sim and hardware; `config/cell.yaml planner.world_tracking` and
 
 1. **One full consult session (sim).** The executor agent writes a planner while the lab
    WatchDog agent watches and consults, and the session should reach at least one evaluation.
-   `WALL_S=7200 runner/run_baseline.sh consult` (2 h; the study's sessions are 8 h). Then look
+   `WALL_S=7200 runner/run_baseline.sh consult` (2 h; the study's sessions are 8 h); a plumbing
+   check of the consult wiring, not a study run. Then look
    at:
    - `records/authoring/<session>/` (`events_executor.jsonl`: evaluations, consultations
      requested and delivered);
@@ -88,6 +89,11 @@ Same code on sim and hardware; `config/cell.yaml planner.world_tracking` and
    describes the live world, `allowed_collision_objects` and `attach_object`: without them its
    planner's first grasp plan would fail on the part itself. The container mounts the host's
    rebuilt `cell_planner_msgs`; no image rebuild is needed.
+   Compared with the paper's setup on 2026-12-04 (`docs/EXECUTOR_BASELINE.md` §2, decisions
+   13-18): the executor agent now runs `claude-opus-5-5`, the paper's model, and its robot doc
+   no longer claims seat frames on the pose channel (they are off outside plan-given runs).
+   Still to decide: the referee's checks (rest, release, self-collision) and the scaffold.
+   Still to build: parts starting in any orientation, with the FMB fixtures for reorienting.
 2. **Hardware backend** (below, and the hardware column of `docs/ARCHITECTURE.md` §9).
 
 Not blocking the session, checked when convenient:
