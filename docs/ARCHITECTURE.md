@@ -349,6 +349,9 @@ records/pick_check/<stamp>.json
 
 ## 8. Where the v1 robot_backend pieces went
 
+How this project differs from the WatchDog paper and from the labmate's Prompt to Assembly
+paper, aspect by aspect: `docs/PROGRESS.md`, "Against the two papers".
+
 | v1 (WatchDog_V1 `robot_backend`) | v2 |
 |---|---|
 | motion/gripper/scene MCP servers that an LLM executor called | the planner's `worker.py` calling backends directly; the LLM writes the planner instead of driving the arm |
@@ -460,7 +463,15 @@ One codebase, two platforms, one ROS 2 distro per graph. Platform selection is
   172.30.57.0/24). The host is its gateway 172.30.57.1, where the platform (9020) and kit
   gateway (9021) listen; the Kit bridge (9009) and command server (9010) listen on the
   host's loopback only, out of the container's reach. ROS: Fast DDS over UDP with
-  `ROS_STATIC_PEERS=172.30.57.1`; internet (the model API) through Docker's NAT.
+  `ROS_STATIC_PEERS=172.30.57.1`. **No internet** (2026-12-04): the network forwards nothing
+  past the host (a DOCKER-USER rule; `run_baseline.sh` checks from inside the image that a
+  direct connection out fails before every session), Claude Code reaches the model API only
+  through the allowlisting CONNECT proxy on the gateway (`executor/platform_mcp/egress_proxy.py`,
+  `baseline.egress`, every request in the session's `egress.jsonl`), and WebFetch and WebSearch
+  are disallowed (WebSearch runs on the API side).
+- **The starting scaffold** (`executor/planner_templates/baseline`): the delivery plumbing only
+  (manifest, `run.sh`, `server.py`, a `planner.py` that returns `stopped`); no robot code. The
+  executor agent writes the planner's ROS side itself (2026-12-04).
 - **Consult condition (EB7)**: a standing lab WatchDog (`config/mcp/watchdog.lab.mcp.json`,
   `WATCHDOG_LAB_MODE`: ends only on `authoring_session_end`, never signals ready or halts)
   woken by its own monitors, physics, `lab_event` and `consultation_request`
@@ -468,9 +479,19 @@ One codebase, two platforms, one ROS 2 distro per graph. Platform selection is
   `halt_on_fire` refused). Every wake reports `lag` (first event's age, still queued, dropped
   by the bounded wake queue). Its `issue_consultation(request_id=)` reaches the agent as
   `watchdog_notes` on every `platform`/`kit` result (`consult.py`, one cursor) and
-  the running planner (`Worker.consultations()`); `request_consultation` from the agent
-  (platform) or the planner (`Worker.request_consultation`). Evaluation episodes run with
+  the running planner (`/cell/watchdog_notices`); `request_consultation` from the agent
+  (platform) or the planner (`/cell/consultation_requests`). Evaluation episodes run with
   `CELL_WATCHDOG_CONSULT=1` (their own WatchDog, consultations on, halts off).
+- **The WatchDog's role in the study** (Mohammad, 2026-12-04): it is told no plan (the
+  executor agent works the plan out), but it knows what the executor agent was told about the
+  task: `read_task_data` on its server serves the session's staged task data and the agent's
+  brief (`WATCHDOG_TASK_DATA`, `WATCHDOG_EXECUTOR_BRIEF`, set for the lab WatchDog, the
+  `evaluate_planner` episodes and the panel in `consult`). While the agent tries plans in the lab
+  it observes, monitors and consults on what really happened, with no gate at all. In an
+  evaluation episode it gives the one start permission, arms its monitors, judges the execution
+  against the requirements and consults; its findings, verdict and consultations go back to the
+  agent with the episode. It never halts: risk analysis and stopping are the executor's, and
+  safety enforcement comes later. On hardware it does the same full role.
 - **Study (EB8)**: `tools/study_metrics.py` (per session: episodes to first PASS, wall time,
   tokens and cost of the agent and the WatchDogs, lab calls, consultations),
   `tools/run_panel.py` (the submitted planner on `baseline.panel_seeds`),

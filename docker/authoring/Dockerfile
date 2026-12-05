@@ -50,7 +50,8 @@ RUN python3 -m venv /home/agent/kitmcp-venv \
 
 # Python for the agent's own scripts and planner tests: the system's (rclpy) plus mcp.
 RUN python3 -m venv --system-site-packages /home/agent/cell-venv \
-    && /home/agent/cell-venv/bin/pip install --no-cache-dir mcp==1.30.0 trimesh==5.2.0
+    && /home/agent/cell-venv/bin/pip install --no-cache-dir mcp==1.30.0 trimesh==5.2.0 \
+         mcap==1.7.0 mcap-ros2-support==0.7.0     # reading the evidence bags: no internet in the container (2026-12-04)
 ENV PATH=/home/agent/cell-venv/bin:$PATH
 
 COPY --chown=agent docker/authoring/entrypoint.sh /home/agent/entrypoint.sh

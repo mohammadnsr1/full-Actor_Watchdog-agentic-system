@@ -35,7 +35,11 @@ Two templates, one per authoring condition (`runner/run_authoring.sh
 
 Both share `executor/planner_templates/common/` (`run.sh`, `server.py`,
 `worker.py`, `geometry.py`), linked into each template and copied
-dereferenced into a session. The plan-free settings deny reading the full task
+dereferenced into a session. The executor baseline's scaffold
+(`executor/planner_templates/baseline/`) links only `run.sh` and `server.py`: it has no
+`worker.py` or `geometry.py` and no robot code (2026-12-04, `docs/EXECUTOR_BASELINE.md`
+decision 20); the `Worker` methods named below are the plan-given and plan-free templates'.
+The plan-free settings deny reading the full task
 file, the plan-given template and sessions, `tools/pick_check.py` and
 robot_backend's v1 executor code and test plans.
 

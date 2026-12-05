@@ -6,12 +6,11 @@ container. Names come from the robot composite (`robots/<name>/composite.yaml`) 
 environment declaration (`environments/<name>/declaration.yaml`): read them, never type
 them in. This cell's names carry no robot token or namespace.
 
-Code that already speaks this contract is in the scaffold (`/app/artifact`): `worker.py`
-(one ROS node: poses, TF, camera, planning, arm, gripper, direct motion, facts) and
-`geometry.py` (poses, RG2 grasp geometry, joint paths). Use it, change it or replace it.
-It builds on Python packages available at execution and here: `cell_platform_interfaces`
-(platform config, backends), `cell_backend_sim` (sim backends), `cell_planner_msgs`
-(messages and services), `robot_backend.utils` (pose math, RG2 calibration).
+The scaffold (`/app/artifact`) holds no robot code: you write the planner's ROS side
+yourself. These Python packages are available at execution and here: `rclpy` and the
+ROS 2 message packages, `cell_planner_msgs` (this cell's messages and services),
+`cell_platform_interfaces` (`platform_config`: the platform's names as configured),
+`robot_backend.utils` (pose math, the RG2 calibration below).
 
 ## 1. Frames
 
@@ -52,8 +51,7 @@ that request only, everything else blocks it. After closing on a part, `attach_o
 kept clear of everything else; detach after opening. If you do neither, the cell attaches
 on `part_lifted` and detaches on `part_released` itself. `plan_cartesian` with
 `avoid_collisions: false` checks nothing. The world is reset before every episode; objects
-you add stay until then. The scaffold's `Worker.plan_to_pose / plan_straight / plan_home`
-take `allowed=`, and `Worker.attach_part / detach_part` call `attach_object`.
+you add stay until then.
 
 ## 4. Observation
 
@@ -92,7 +90,8 @@ Publish `cell_planner_msgs/ExecutorFact` on `streams.executor_facts` as you work
 
 ## 7. Direct motion
 
-`Worker.move_joints(goal)` sends a quintic joint path straight to the arm (default cap
-0.5 rad/s) and `Worker.jog(delta, frame)` moves the TCP along a straight line; both skip
-collision checking, for small known moves such as wiggling a part that did not go fully
-in. Between episodes, the platform's `move_robot` does the same for you.
+A trajectory you build yourself and send to the arm's action moves the robot without the
+planning service: a joint path, or a straight TCP line from IK (`plan_cartesian` with
+`avoid_collisions: false` gives one). Nothing checks collisions on that path; use it for
+small known moves such as wiggling a part that did not go fully in. Between episodes, the
+platform's `move_robot` moves the arm directly for you.

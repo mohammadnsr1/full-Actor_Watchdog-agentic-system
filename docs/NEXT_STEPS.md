@@ -29,7 +29,7 @@ offline. Then one full consult session, then the hardware backend.
   (A-D); the consult condition with both agents connected (G, G2: 20 min, the lab WatchDog
   agent armed and re-armed its monitors, no consultation yet, no evaluation reached).
 - **Committed** through 75b5969 (the paper comparison, Opus 5.5). Not yet: the 2026-12-04
-  build: the fixture, `flat_gen`, the referee.
+  build (the fixture, `flat_gen`, the referee) and decisions 20-25.
 
 ### The live planning world
 
@@ -81,6 +81,12 @@ Same code on sim and hardware; `config/cell.yaml planner.world_tracking` and
    reload the stage, restart the command server and the bringup, `--check-only`,
    `check_static_world.py`, a few `lab_reset_scene` seeds by eye, one plan-given episode on
    `fmb_assembly_2` (the referee must still pass it).
+   Then the second round of 2026-12-04 (decisions 20-25), also built offline: rebuild the
+   container image (`docker build -t cell-authoring docker/authoring`: the bag readers), add the
+   DOCKER-USER rule the launcher asks for (once per boot), rebuild `robot_backend` (the WatchDog's
+   `read_task_data`). The launcher's egress check then has to pass.
+   Decide with Mohammad: which of the paper's eight tasks come first (decision 23; several need
+   an FR3, a Franka gripper, two arms or a rotary driver).
 2. **One full consult session (sim)** on `fmb_assembly_2_flat_gen` (the launcher's default
    now). The executor agent writes a planner while the lab WatchDog agent watches and consults,
    and the session should reach at least one evaluation.
@@ -102,8 +108,8 @@ Not blocking the session, checked when convenient:
   `robot_contact`;
 - cuRobo trajectory timing: its trajectories are slower than MoveIt's at the same scaling.
 
-For the study, still to build: WatchDog session rotation for 8 h sessions, and an egress
-allowlist for the container (it reaches the internet through Docker's NAT).
+For the study, still to build: WatchDog session rotation for 8 h sessions; the paper's other
+tasks (decision 23).
 
 ## Run on the cell
 

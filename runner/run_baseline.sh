@@ -67,6 +67,12 @@ if ! docker network inspect "$NET" >/dev/null 2>&1; then
   docker network create --driver bridge --subnet "$SUBNET" --gateway "$GW" "$NET" >/dev/null
 fi
 ip -4 addr | grep -q "inet $GW/" || { echo "the host has no address $GW: docker network $NET is not up" >&2; exit 1; }
+# No internet for the executor agent (Mohammad, 2026-12-04): the network forwards nothing past the
+# host (a DOCKER-USER rule, checked before the session) and Claude Code reaches the model API only
+# through the allowlisting egress proxy on the gateway (executor/platform_mcp/egress_proxy.py).
+egress() { python3 -c "import yaml,sys; e = yaml.safe_load(open('config/cell.yaml'))['baseline']['egress']; v = e[sys.argv[1]]; print(' '.join(v) if isinstance(v, list) else v)" "$1"; }
+EGRESS="$(egress proxy)"; EGRESS_ALLOW="$(egress allow)"
+case "$EGRESS" in "$GW":*) ;; *) echo "config/cell.yaml baseline.egress.proxy must listen on $GW" >&2; exit 1 ;; esac
 case "$PLATFORM_MCP $KIT_GW" in *127.0.0.1*|*localhost*)
   echo "config/cell.yaml baseline: platform_mcp and kit_gateway must listen on $GW, not loopback" >&2; exit 1 ;; esac
 MODEL="${MODEL:-$(cfg model)}"; WALL_S="${WALL_S:-$(cfg wall_s)}"; BUDGET="$(cfg budget_episodes)"; RO="$(cfg read_only_root)"
@@ -145,9 +151,41 @@ PY
 fi
 PLATFORM_SESSION_DIR="$root/app" PLATFORM_RECORD_DIR="$records" PLATFORM_CONDITION="$condition" \
 PLATFORM_TASK="$root/data/tasks/$task_id/task.yaml" PLATFORM_BUDGET="$BUDGET" CELL_REPO_ROOT="$REPO" \
+PLATFORM_EXECUTOR_BRIEF="$root/session/prompt.md" \
 OMNI_KIT_MCP_PORT="$KIT_PORT" KIT_MCP_NAMESPACE=lab KIT_MCP_PATH="$KIT_MCP_PATH" KIT_LAB_LAYOUT="$TASK_LAYOUT" \
     setsid python executor/platform_mcp/server.py --http "$PLATFORM_MCP" --kit-http "$KIT_GW" > "$records/platform.log" 2>&1 &
 platform_pid=$!
+setsid python3 executor/platform_mcp/egress_proxy.py --listen "$EGRESS" --allow $EGRESS_ALLOW --log "$records/egress.jsonl" \
+    > /dev/null 2>&1 &
+egress_pid=$!
+sleep 1
+# From inside the image, on the session's network: a direct connection out must fail, and the
+# proxy must open a tunnel to the model API and refuse anything else.
+if ! docker run --rm --network "$NET" --cap-drop ALL --entrypoint python3 "$IMAGE" - "$EGRESS" <<'PY'
+import socket, sys
+host, port = sys.argv[1].rsplit(":", 1)
+try:
+    socket.create_connection(("1.1.1.1", 443), 4).close()
+    print("egress check: the container reaches the internet directly (1.1.1.1:443)", file=sys.stderr)
+    sys.exit(2)
+except OSError:
+    pass
+def connect(target):
+    s = socket.create_connection((host, int(port)), 5)
+    s.sendall(f"CONNECT {target} HTTP/1.1\r\nHost: {target}\r\n\r\n".encode())
+    line = s.recv(200).split(b"\r\n", 1)[0].decode("latin-1"); s.close()
+    return line
+ok, other = connect("api.anthropic.com:443"), connect("example.com:443")
+print(f"egress check: model API -> {ok!r}; example.com -> {other!r}", file=sys.stderr)
+sys.exit(0 if " 200 " in ok + " " and " 403 " in other + " " else 3)
+PY
+then
+  echo "the executor agent's container must reach nothing but the model API. Once per boot (as root):" >&2
+  echo "  sudo iptables -I DOCKER-USER -s $SUBNET ! -d $SUBNET -j REJECT --reject-with icmp-net-prohibited" >&2
+  echo "  (traffic to the host itself, $GW, is not forwarded and stays allowed)" >&2
+  kill "$egress_pid" "$platform_pid" 2>/dev/null || true      # the cleanup trap is not set yet
+  exit 1
+fi
 watchdog_pid=""
 container=""
 docker_pid=""
@@ -179,6 +217,7 @@ cleanup() {
   fi
   echo "  the platform server" >&2
   stop_pid "$platform_pid" "the platform server" 10
+  [ -n "${egress_pid:-}" ] && stop_pid "$egress_pid" "the egress proxy" 5
   echo "{\"container_exit\": ${rc:-null}, \"interrupted\": ${interrupted:-false}}" > "$records/exit.json"
   echo "session $session ended (container exit ${rc:-?}); records in $records" >&2
 }
@@ -193,7 +232,10 @@ done
 if [ "$condition" = consult ]; then
   mkdir -p "$records/watchdog_lab"
   WD_MODEL="$(python3 -c "import json; print(json.load(open('config/settings/watchdog.settings.json')).get('model',''))")"
+  # The WatchDog agent knows what the executor agent knows about the task (its task data and its
+  # brief, read through read_task_data), never its plan (Mohammad, 2026-12-04).
   WATCHDOG_SESSION_DIR="$records/watchdog_lab" CELL_WATCHDOG_CONSULT=1 WATCHDOG_LAB_MODE=1 \
+  WATCHDOG_TASK_DATA="$root/data" WATCHDOG_EXECUTOR_BRIEF="$root/session/prompt.md" \
     setsid claude -p 'Call get_rendered_task(part="system_prompt") and then get_rendered_task(part="task"). Load system_prompt as your standing instructions and task as your opening task, then begin your role.' \
       --mcp-config config/mcp/watchdog.lab.mcp.json --strict-mcp-config \
       --settings config/settings/watchdog.settings.json --output-format stream-json --verbose \
@@ -229,7 +271,10 @@ docker_args=(--rm --init --name "$container" --network "$NET" --cap-drop ALL --s
     -e ANTHROPIC_API_KEY -e CLAUDE_CODE_OAUTH_TOKEN -e MODEL="$MODEL" -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" -e CELL_TASK_DATA=/data
     -e ROS_HOME=/tmp/ros -e ROS_LOG_DIR=/tmp/ros/log      # the root filesystem is read-only; /tmp is tmpfs
     -e FASTDDS_BUILTIN_TRANSPORTS=UDPv4   # Fast DDS: no shared memory across the container's own /dev/shm
-    -e ROS_STATIC_PEERS="$GW")             # discovery by unicast to the host across the Docker bridge
+    -e ROS_STATIC_PEERS="$GW"              # discovery by unicast to the host across the Docker bridge
+    -e HTTPS_PROXY="http://$EGRESS" -e https_proxy="http://$EGRESS" -e HTTP_PROXY="http://$EGRESS" -e http_proxy="http://$EGRESS"
+    -e NO_PROXY="$GW,localhost,127.0.0.1" -e no_proxy="$GW,localhost,127.0.0.1"   # the model API through the egress proxy only
+    -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 -e DISABLE_AUTOUPDATER=1 -e DISABLE_TELEMETRY=1 -e DISABLE_ERROR_REPORTING=1)
 if [ "${SHELL_ONLY:-0}" = 1 ]; then       # a shell in the container with every mount, no agent (checks)
     docker run -it "${docker_args[@]}" "$IMAGE" shell
     exit 0

@@ -67,6 +67,24 @@ The authoring agent (`runner/run_authoring.sh`) sees episode outcomes only throu
 - **One synchronisation point.** The episode runner asks `cell_orchestrator` for the start permission (`request_go`, `phase="run"`) after starting the WatchDog and before starting the planner; the WatchDog's `signal_ready(scope="run")` grants it. The planner gates nothing. After it, the WatchDog is woken only through `wait_for_event` by its own monitors and wake conditions, which read its camera, the robot's joint states and TF, and `cell_physical_events`; nothing the planner publishes reaches them (`/cell/executor_facts` is recorded only). The runner declares each episode to the orchestrator (`episode_id`), which clears the previous episode's readiness and abort.
 - **Consultation flows the other way.** `issue_consultation` (WatchDog server) is free-form text to the executor, grounded in what the WatchDog observed; it is published on `topics.watchdog_notices` when `watchdog.consult` is on, and the episode runner passes every published consultation (with halts and rulings, collected from `/watchdog/events`) to the authoring agent's feedback. It informs the executor; it carries nothing from the executor to the WatchDog, so it opens no channel in section 1. The WatchDog still knows nothing of the plan, so a consultation describes physics and risk.
 
+## 8a. What the WatchDog knows of the task in the executor-baseline study (2026-12-04)
+
+- **The executor's task view, not its plan.** Mohammad, 2026-12-04: the executor agent works out
+  the assembly plan, so the WatchDog has no plan to be told; to consult usefully it knows what
+  the executor was told. `read_task_data` (WatchDog server) serves, read-only, the session's
+  staged task data (the executor's `/data`: task record, assembly and part graphs, environment
+  declaration with the cell's fixtures, robot composite, the executor's documents) and the
+  executor's opening brief. It is set only in `consult` sessions (`WATCHDOG_TASK_DATA`,
+  `WATCHDOG_EXECUTOR_BRIEF`: the lab WatchDog, `evaluate_planner` episodes, the panel); plan-given
+  runs have neither. Nothing the executor writes (its planner, its report, its notes) is in it.
+  The WatchDog still judges against its own requirements and registry thresholds.
+- **A plan reaches it only if the executor sends one**: a consultation request may carry the
+  executor's plan (decision 10 of `docs/EXECUTOR_BASELINE.md`).
+- **No halts.** The WatchDog has no command authority in this study: risk analysis and stopping
+  are the executor's (Mohammad and his advisor, 2026-12-04). The cell runs `record_only`, the
+  prompt says halt_execution, halt_on_fire, rulings and abort_run are not used, and the lab
+  session refuses them.
+
 ## 9. Where parts go (Milestone 7)
 
 - **Placements are WatchDog-side.** `config/placements/<assembly>.yaml` holds each placement frame as a pose relative to the fixture, measured once by `tools/measure_placements.py`. The WatchDog's camera2 pose source (`recorder.py`), `cell_physical_events` and the runner's checker derive placement frames from the fixture's observed pose (`cell_platform_interfaces.placements`); published placement frames are ignored, so the same code runs on hardware, where nothing publishes them. `assembly_reference` gives the WatchDog the table and the pictures.

@@ -104,10 +104,41 @@ Against the paper (Inbaraj and Starly, "Prompt to Assembly"), Mohammad, 2026-12-
     `runner/episode_runner/referee.py`, `config/cell.yaml referee`; the results reach the executor
     agent in each evaluation's `verdict.json` / `verdict.txt`.
 
-Other differences, not decided: the starting scaffold carries a ROS client (`worker.py`) where
-the paper's is empty (kept for now: it is the client of the planning service of decision 14);
-episodes reset the same Isaac instead of a fresh twin; the container reaches the internet (the
-paper's reaches the model API and a pip mirror only).
+Mohammad, 2026-12-04 (later), on the remaining differences and the WatchDog's role:
+
+20. **The starting scaffold is empty**, as the paper's: the delivery plumbing only (manifest,
+    `run.sh`, `server.py`, a `planner.py` that returns `stopped / inadmissible_state`). The
+    whole assembly planning is the executor agent's task. `worker.py` and `geometry.py` left the
+    baseline template; the robot doc names the ROS interfaces and the packages available, and
+    the consult layer the planner-side topics (`/cell/watchdog_notices`,
+    `/cell/consultation_requests`).
+21. **Evaluation episodes reset the same Isaac** (reset and verified per episode); a fresh twin
+    per evaluation is not needed.
+22. **No internet** for the executor agent: the container's network forwards nothing past the
+    host (a DOCKER-USER rule the launcher checks for), Claude Code reaches the model API through
+    an allowlisting proxy on the gateway (`executor/platform_mcp/egress_proxy.py`,
+    `baseline.egress`, logged per session), WebFetch and WebSearch are disallowed, and the bag
+    readers (`mcap`, `mcap-ros2-support`) are baked into the image.
+23. **All the paper's tasks and parts** are to come to this cell, as theirs. Scope (their FR3,
+    dual-arm and rotary-driver cells) being settled with Mohammad; not built.
+24. **The WatchDog in this study**:
+    - it is not told the assembly plan: the executor agent is working it out;
+    - it knows what the executor agent knows about the task: its staged task data and its
+      brief (`read_task_data`), never its plan or code;
+    - while the agent tries plans (its lab work), it observes and monitors the scene and
+      consults on what really happened in each trial, with no gate (the agent never waits);
+    - in each evaluation episode of a submitted planner it gives one start permission (no
+      per-step gate), arms monitors, judges the execution against the requirements and the
+      specifications, and consults; its findings, verdict and consultations go back to the
+      agent with the episode. That is how the study sees whether consultations help;
+    - on hardware, where a planner that passed in simulation can still fail, it does the same
+      full role.
+25. **No halts**: risk analysis of actions is the executor agent's to do, or at least to weigh in
+    choosing actions (Mohammad and his advisor). The WatchDog has no authority to halt in this
+    study; safety and constraint enforcement may come later. The cell runs `record_only`, and
+    the WatchDog's prompt has two roles, monitoring and consultation.
+
+Other differences, not decided: none.
 
 ## 3. Conditions
 
@@ -281,7 +312,7 @@ MoveIt's planner.
 
 ### EB4. Authoring container
 
-**Built offline 2026-11-25**: `docker/authoring/` (Jazzy, not Humble: the sim graph is one distro), `runner/run_baseline.sh`, `tools/stage_task_data.py`; the planner-side packages and a config subset are mounted read-only under `/opt/cell`. 2026-11-30: its own Docker network instead of the host's (section 5). Not yet: an egress allowlist (the container reaches the internet through Docker's NAT, needed for the model API).
+**Built offline 2026-11-25**: `docker/authoring/` (Jazzy, not Humble: the sim graph is one distro), `runner/run_baseline.sh`, `tools/stage_task_data.py`; the planner-side packages and a config subset are mounted read-only under `/opt/cell`. 2026-11-30: its own Docker network instead of the host's (section 5). 2026-12-04: no internet: the model API only, through the allowlisting egress proxy (decision 22).
 
 - Image from `docker/humble/`: ROS 2 Humble, this repo's message and backend
   packages built, `mcp` pinned, Claude Code CLI pinned, omni-kit-mcp client.

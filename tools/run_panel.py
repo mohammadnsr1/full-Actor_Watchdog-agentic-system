@@ -52,6 +52,10 @@ def main() -> int:
     env["CELL_REPO_ROOT"] = str(REPO)
     if consult:
         env["CELL_WATCHDOG_CONSULT"] = "1"
+        env["WATCHDOG_TASK_DATA"] = str(task.parents[2])           # what the executor agent knew (read_task_data)
+        brief = task.parents[3] / "session" / "prompt.md"
+        if brief.is_file():
+            env["WATCHDOG_EXECUTOR_BRIEF"] = str(brief)
     out_dir = REPO / "records" / "study" / session
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = []

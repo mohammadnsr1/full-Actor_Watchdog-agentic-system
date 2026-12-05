@@ -32,7 +32,7 @@ The planner runs on the cell host, started by the episode runner, with:
 |---|---|
 | `CELL_TASK_DATA` | the task data (the same files as `/data`) |
 | `CELL_PLATFORM`, `CELL_REPO_ROOT` | the platform name and the cell's root, for `cell_platform_interfaces.platform_config` |
-| `CELL_EPISODE_DIR` | the episode's record; the scaffold logs to `executor/planner.jsonl` and saves images to `executor/images/` there |
+| `CELL_EPISODE_DIR` | the episode's record; the scaffold's `server.py` logs to `executor/planner.jsonl` there, and images your planner saves to `executor/images/` come back with the evidence |
 | Python 3.12 | `rclpy` and the ROS 2 Jazzy Python packages, `cell_platform_interfaces`, `cell_backend_sim`, `cell_planner_msgs`, `robot_backend.utils`, numpy, scipy, PyYAML, Pillow, OpenCV, trimesh, mcp |
 
 Nothing else: no network, no package installs, no `kit` gateway or lab verbs, no model
@@ -75,5 +75,6 @@ episode, which is not charged.
 | `episode-K/bag/` | the episode's MCAP bag: joint states, TF, the pose channel, your facts, the cell's physical events and pad contacts |
 | `episode-K/images/`, `frames/` | images your planner saved; scene-camera frames, about one per second |
 
-The bag reads with the `mcap` and `mcap-ros2-support` Python packages, which you may
-install here for analysis.
+The bag reads with the `mcap` and `mcap-ros2-support` Python packages, installed in this
+container. This container has no internet: it reaches the model, the cell and its MCP servers,
+nothing else, and installs nothing.

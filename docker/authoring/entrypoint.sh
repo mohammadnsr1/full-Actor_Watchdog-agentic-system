@@ -24,4 +24,5 @@ if [ "${1:-}" = "shell" ]; then exec bash; fi
 exec claude --print --model "${MODEL:?MODEL is required}" \
     --mcp-config /session/mcp.json --strict-mcp-config \
     --output-format stream-json --verbose \
-    --dangerously-skip-permissions < /session/prompt.md
+    --dangerously-skip-permissions \
+    --disallowedTools WebFetch WebSearch < /session/prompt.md     # no internet: WebSearch runs on the API side, so it is refused here

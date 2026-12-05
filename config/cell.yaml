@@ -279,6 +279,10 @@ baseline:
   kit_bridge_port: 9009              # omni.kit.mcp bridge in Isaac (lab verbs: isaac/lab_tools)
   kit_gateway: 172.30.57.1:9021      # the executor agent's `kit` server: executor/platform_mcp/kit_gateway.py (policy, notes)
   kit_mcp_path: ~/omni-kit-mcp       # the omni-kit-mcp checkout whose gateway kit_gateway.py runs
+  # No internet (Mohammad, 2026-12-04; the labmate's container reaches only the model API): the
+  # network forwards nothing past the host (DOCKER-USER rule, checked at launch), Claude Code goes
+  # through this allowlisting proxy (executor/platform_mcp/egress_proxy.py), web tools are disallowed.
+  egress: {proxy: 172.30.57.1:9023, allow: [api.anthropic.com:443]}
   model: claude-opus-5-5             # one fixed model for both conditions; the paper's Claude Code model (decision 13); MODEL= overrides
   wall_s: 28800                      # 8 h, as the labmate's
   budget_episodes: 18                # evaluate_planner budget

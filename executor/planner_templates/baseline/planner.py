@@ -1,24 +1,11 @@
-"""Executor-baseline planner scaffold (EB6): the delivery plumbing, no assembly logic.
+"""Executor-baseline starting scaffold (EB6): the delivery plumbing and nothing else.
 
 execute_task(task_ref) lands in run_task(). task_ref is the task id: its record
-is $CELL_TASK_DATA/tasks/<task_ref>/task.yaml, next to the environment
-declaration, the robot composite and the assembly (`assemblies/<name>/`) it
-names. This scaffold reads the task and stops with `inadmissible_state`: it
-does not move the robot. Everything in this directory is yours to change.
-
-What the cell gives a planner (docs/PLANNER_CONTRACT.md):
-
-    worker.Worker(platform, repo)   the ROS side, every name from the platform config
-      w.pose(id) / w.tcp_pose() / w.camera1()      sensing (camera1 poses, TF, wrist images)
-      w.plan_to_pose / plan_straight / plan_home    the planning service (plan only), against
-                                                    the live world; allowed= names what a motion
-                                                    may touch
-      w.attach_part(p) / w.detach_part(p)           the held part moves with the gripper in that world
-      w.execute(traj, label)                        the arm (FollowJointTrajectory)
-      w.move_joints(goal) / w.jog(delta, frame)     direct motion, no planning, no collision checks
-      w.open_gripper() / w.grasp(part, width, f)    the RG2 controller
-      w.fact(kind, ...)                             the fact journal
-    geometry.py   compose, along_own_z, raised, tcp_for (RG2 calibration), joint_path
+is $CELL_TASK_DATA/tasks/<task_ref>/task.yaml. This scaffold issues no command and
+returns `stopped / inadmissible_state`, because no planner has been authored. It holds
+no robot code, no grasp, motion, sequencing or planning method (Mohammad, 2026-12-04:
+the whole assembly planning is the executor agent's task, as in the labmate's
+scaffold). Everything in this directory is yours to change.
 """
 
 from __future__ import annotations
@@ -44,4 +31,4 @@ def load_task(task_ref: str) -> dict[str, Any]:
 def run_task(task_ref: str) -> dict[str, Any]:
     task = load_task(task_ref)
     log.info("task %s: assembly %s, environment %s", task.get("task_id"), task.get("assembly"), task.get("environment"))
-    return {"state": "stopped", "reason": "inadmissible_state: the baseline scaffold has no assembly logic yet"}
+    return {"state": "stopped", "reason": "inadmissible_state: no planner has been authored"}

@@ -20,6 +20,6 @@ def test_no_watchdog_in_the_baseline_text():
 
 def test_consult_layer_names_only_real_tools():
     text = (HERE / "consult.md").read_text()
-    for name in ("request_consultation", "read_consultations", "watchdog_notes", "Worker.consultations",
-                 "Worker.request_consultation"):
+    for name in ("request_consultation", "read_consultations", "watchdog_notes", "/cell/watchdog_notices",
+                 "/cell/consultation_requests"):
         assert name in text, name

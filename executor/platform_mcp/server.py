@@ -182,6 +182,11 @@ def _episode_env(s: Session) -> dict[str, str]:
     env = _planner_env()
     if s.condition == "consult":           # the per-episode WatchDog consults, the planner hears it; no halts
         env["CELL_WATCHDOG_CONSULT"] = "1"
+        # It knows what the executor agent knows about the task (read_task_data), never its plan;
+        # the runner keeps WATCHDOG_* away from the planner.
+        env["WATCHDOG_TASK_DATA"] = str(s.task.parents[2])
+        if os.environ.get("PLATFORM_EXECUTOR_BRIEF"):
+            env["WATCHDOG_EXECUTOR_BRIEF"] = os.environ["PLATFORM_EXECUTOR_BRIEF"]
     return env
 
 

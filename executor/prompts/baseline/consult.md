@@ -30,10 +30,15 @@ arrives later as a consultation carrying the `request_id` the call returned.
 
 ## In your planner
 
-During an episode, `Worker.consultations(since_index)` returns the consultations
-received so far (with `request_id` when one answers a request), and
-`Worker.request_consultation(topic, detail, part, plan)` asks from inside the running
-planner; it returns the `request_id` to look for. Both work only in this condition.
+During an episode the running planner can hear and ask too, over ROS 2, only in this
+condition (`CELL_WATCHDOG_CONSULT=1` in its environment):
+
+- consultations arrive on `topics.watchdog_notices` (`/cell/watchdog_notices`,
+  `cell_planner_msgs/WatchdogNotice`) with `kind: consultation`: `part`, `detail` (the
+  text), `measurements_json`, `request_id` when one answers a request, `wall_time_iso`;
+- a request is a `std_msgs/String` on `topics.consultation_requests`
+  (`/cell/consultation_requests`) holding JSON `{request_id, topic, detail, part, plan,
+  from: "planner"}`, with a `request_id` you choose; the answer carries it.
 
 ## Weighing them
 

@@ -1614,6 +1614,54 @@ if mcp is not None:
             return _error(command, exc)
 
 
+    @mcp.tool(annotations=_LARGE_RESULT_ANNOTATIONS)
+    def read_task_data(path: str = "", offset: int = 0, limit: int = 60000) -> dict[str, Any]:
+        """Read what the executor knows about the task: its task data and its brief.
+
+        2026-12-04 (Mohammad): in the executor-baseline study the executor works out the
+        assembly plan itself, so this WatchDog has no expected plan; to consult on what it sees,
+        it knows everything the executor was told about the task. This is that view, read-only:
+        the executor's staged task data (WATCHDOG_TASK_DATA: tasks/<id>/task.yaml, the assembly
+        graph and part graphs, the environment declaration with the cell's fixtures, the robot
+        composite, the executor's documents under prompts/docs/) and its opening brief
+        (WATCHDOG_EXECUTOR_BRIEF). It never holds the executor's plan or code. Your own
+        requirements (get_rendered_task, get_contract) stay what you judge against.
+
+        path "" lists the files (relative path and size); "executor_brief" returns the brief;
+        any other path returns that file's text from character `offset`, at most `limit`
+        characters, with `total_chars` so you can read on.
+        """
+        command = "read_task_data"
+        try:
+            root_env = os.environ.get("WATCHDOG_TASK_DATA", "").strip()
+            brief_env = os.environ.get("WATCHDOG_EXECUTOR_BRIEF", "").strip()
+            if not root_env:
+                raise ValueError("no task data for this session (WATCHDOG_TASK_DATA is unset): this WatchDog "
+                                 "was not started for an executor-baseline session")
+            root = Path(root_env).resolve()
+            if not path:
+                files = sorted((str(p.relative_to(root)), p.stat().st_size)
+                               for p in root.rglob("*") if p.is_file())
+                return {"root": "the executor's task data (its /data)", "files": [{"path": f, "bytes": n} for f, n in files],
+                        "executor_brief": bool(brief_env and Path(brief_env).is_file())}
+            if path == "executor_brief":
+                if not brief_env or not Path(brief_env).is_file():
+                    raise ValueError("no executor brief for this session")
+                target = Path(brief_env)
+            else:
+                target = (root / path).resolve()
+                if root != target and root not in target.parents:
+                    raise ValueError(f"{path!r} is outside the task data")
+                if not target.is_file():
+                    raise ValueError(f"{path!r} is not a file in the task data (call with path='' for the list)")
+            text = target.read_text(encoding="utf-8", errors="replace")
+            off, lim = max(0, int(offset)), max(1, min(int(limit), 60000))
+            return {"path": path, "offset": off, "total_chars": len(text), "text": text[off:off + lim],
+                    "more": off + lim < len(text)}
+        except Exception as exc:
+            return _error(command, exc)
+
+
     @mcp.tool()
     def get_contract(object_id: str) -> dict[str, Any]:
         """Return one object's contract, plus cell and frame reference data.
